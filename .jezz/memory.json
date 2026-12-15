@@ -47,6 +47,20 @@
         "conduit.firefox.connector.FirefoxConnector",
         "test_firefox_readonly_snapshot_and_mozlz4_session_ingest"
       ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-03-DISCORD",
+      "title": "Slice 3 — Discord HTTPS REST v10 Connector, Snowflake CAS Watermarks, and Local Draft Staging",
+      "artifact_digest": "563a201a5051b29ce785fffd1d798eb7365fdd43998c4eb65f4311a8299003e3",
+      "invariants": [
+        "INV-006 (conduit.discord.connector.DiscordConnector): Discord HTTP requests target strictly https://discord.com/api/v10 with numeric Snowflake path IDs, strict non-null JSON string extraction, streamed 512 KiB response caps with follow_redirects=False, clamped Retry-After waits, and monotonic Snowflake CAS watermarks.",
+        "INV-007 (conduit.discord.connector.stage_discord_draft_locally): Discord DRAFT_ONLY staging persists draft payloads exclusively inside local bedrock OperationalStatePort with zero outbound HTTP mutation, while GATED_WRITE message publication enforces correlation-key CAS deduplication."
+      ],
+      "contract_symbols": [
+        "conduit.discord.connector.DiscordConnector",
+        "conduit.discord.connector.stage_discord_draft_locally",
+        "test_discord_snowflake_watermark_staging_and_rate_limit"
+      ]
     }
   ],
   "architectural_notes": [],
