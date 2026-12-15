@@ -1,0 +1,43 @@
+"""Public domain bounds, posture clamps, and 64-bit Snowflake monotonicity kernels."""
+
+from conduit.domain.bounds import (
+    MAX_BRIDGE_PORT,
+    MAX_DISCORD_OFFSET_MS,
+    MAX_HTTP_TIMEOUT_SEC,
+    MAX_RATE_LIMIT_WAIT_MS,
+    MAX_SNOWFLAKE_LOW22,
+    MIN_BRIDGE_PORT,
+    MIN_HTTP_TIMEOUT_SEC,
+    BoundedBridgePort,
+    BoundedHttpTimeoutSec,
+    BoundedRateLimitWaitMs,
+    CandidatePostureRank,
+    DiscordOffsetMs,
+    SnowflakeLow22,
+    admits_proton_posture,
+    clamp_bridge_port,
+    clamp_http_timeout_sec,
+    clamp_rate_limit_wait_ms,
+    is_monotonic_snowflake_advance,
+)
+
+__all__ = (
+    "MAX_BRIDGE_PORT",
+    "MAX_DISCORD_OFFSET_MS",
+    "MAX_HTTP_TIMEOUT_SEC",
+    "MAX_RATE_LIMIT_WAIT_MS",
+    "MAX_SNOWFLAKE_LOW22",
+    "MIN_BRIDGE_PORT",
+    "MIN_HTTP_TIMEOUT_SEC",
+    "BoundedBridgePort",
+    "BoundedHttpTimeoutSec",
+    "BoundedRateLimitWaitMs",
+    "CandidatePostureRank",
+    "DiscordOffsetMs",
+    "SnowflakeLow22",
+    "admits_proton_posture",
+    "clamp_bridge_port",
+    "clamp_http_timeout_sec",
+    "clamp_rate_limit_wait_ms",
+    "is_monotonic_snowflake_advance",
+)
