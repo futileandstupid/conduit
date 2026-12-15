@@ -1,0 +1,2214 @@
+{
+  "mandate": {
+    "mandate_id": "MND-CONDUIT-V010",
+    "title": "Conduit Core Personal and Community Context Connectors (Firefox, Discord, Proton Bridge, and Proton Lumo)",
+    "objective": "Dual-plane Firefox profile/session, Discord REST v10, and 127.0.0.1 Proton Bridge IMAP/Drafts connectors plus Proton Lumo Desktop stdio MCP and Skill bundle integration.",
+    "invariants": [
+      {
+        "invariant_id": "INV-001",
+        "statement": "Proton connector capability admission accepts strictly READ_ONLY (0) and DRAFT_ONLY (1) postures and rejects GATED_WRITE (2).",
+        "verification_symbol": "conduit.domain.bounds.admits_proton_posture"
+      },
+      {
+        "invariant_id": "INV-002",
+        "statement": "Loopback ports clamp into [1024, 65535], HTTP/socket timeouts clamp into [1, 30]s, Discord Retry-After waits clamp into [0, 60000]ms, and split 64-bit Snowflakes advance strictly monotonically.",
+        "verification_symbol": "conduit.domain.bounds.clamp_bridge_port"
+      },
+      {
+        "invariant_id": "INV-003",
+        "statement": "Captured URLs strip embedded userinfo credentials, URL fragments, and sensitive authentication/session query parameters before Alloy framing or Plane B return.",
+        "verification_symbol": "conduit.domain.sanitization.sanitize_captured_url"
+      },
+      {
+        "invariant_id": "INV-004",
+        "statement": "Firefox profile ingestion resolves strictly inside an injected ContainedPath anchor, reads places.sqlite via an isolated read-only snapshot without locking live Firefox profiles, and strips sensitive URL parameters prior to Alloy CoreRecord ingestion.",
+        "verification_symbol": "conduit.firefox.connector.FirefoxConnector"
+      },
+      {
+        "invariant_id": "INV-005",
+        "statement": "Pure-Python mozLz40 decompression enforces LoopBudget step limits and a hard max_decompressed_bytes ceiling during decoding before allocating or parsing session JSON, exposing strictly READ_ONLY capabilities.",
+        "verification_symbol": "conduit.firefox.mozlz4.decompress_mozlz4_bytes"
+      },
+      {
+        "invariant_id": "INV-006",
+        "statement": "Discord HTTP requests target strictly https://discord.com/api/v10 with numeric Snowflake path IDs, strict non-null JSON string extraction, streamed 512 KiB response caps with follow_redirects=False, clamped Retry-After waits, and monotonic Snowflake CAS watermarks.",
+        "verification_symbol": "conduit.discord.connector.DiscordConnector"
+      },
+      {
+        "invariant_id": "INV-007",
+        "statement": "Discord DRAFT_ONLY staging persists draft payloads exclusively inside local bedrock OperationalStatePort with zero outbound HTTP mutation, while GATED_WRITE message publication enforces correlation-key CAS deduplication.",
+        "verification_symbol": "conduit.discord.connector.stage_discord_draft_locally"
+      },
+      {
+        "invariant_id": "INV-008",
+        "statement": "Proton Bridge connections bind exclusively to literal loopback 127.0.0.1 on clamped [1024, 65535] ports with Bridge CA certificate verification and host-resolved CredentialVaultUriRef credentials.",
+        "verification_symbol": "conduit.proton.connector.ProtonBridgeConnector"
+      },
+      {
+        "invariant_id": "INV-009",
+        "statement": "The repository imports zero smtplib or SMTP submission primitives, caps Proton capabilities at DRAFT_ONLY (rank <= 1) via IMAP APPEND to Drafts, and enforces optimistic-CAS correlation-key deduplication with bounded stale in_flight lease recovery.",
+        "verification_symbol": "conduit.proton.connector.append_proton_draft_idempotent"
+      },
+      {
+        "invariant_id": "INV-010",
+        "statement": "All CLI anchors (--output-dir, --bundle-dir, mcp --root) resolve within workspace_root via ContainedPath, draft-mail and lumo-bundle default to dry-run unless --apply is passed, MCP tools set read_only_hint=True exclusively on zero-write handlers while pruning GATED_WRITE, and workspace sealing rolls back both blueprint.json and dossier.json on failure.",
+        "verification_symbol": "conduit.gateway.cli.run_conduit_cli"
+      }
+    ],
+    "write_scopes": [
+      {
+        "scope_id": "scope_conduit_domain",
+        "owned_files": [
+          "src/conduit/__init__.py",
+          "src/conduit/domain/__init__.py",
+          "src/conduit/domain/bounds.py",
+          "src/conduit/domain/sanitization.py",
+          "src/conduit/domain/schemas.py",
+          "tests/test_bounds.py",
+          "tests/test_domain_contracts.py"
+        ],
+        "contract_symbols": [
+          "conduit.domain.bounds.admits_proton_posture",
+          "conduit.domain.bounds.clamp_bridge_port",
+          "conduit.domain.bounds.clamp_http_timeout_sec",
+          "conduit.domain.bounds.clamp_rate_limit_wait_ms",
+          "conduit.domain.bounds.is_monotonic_snowflake_advance",
+          "conduit.domain.sanitization.sanitize_captured_url",
+          "conduit.domain.sanitization.split_discord_snowflake",
+          "conduit.domain.schemas.ProtonMailDraftSpec",
+          "test_admits_proton_posture_caps_at_draft_only",
+          "test_sanitize_captured_url_strips_tokens_and_userinfo"
+        ],
+        "depends_on": []
+      },
+      {
+        "scope_id": "scope_conduit_firefox",
+        "owned_files": [
+          "src/conduit/firefox/__init__.py",
+          "src/conduit/firefox/connector.py",
+          "src/conduit/firefox/mozlz4.py",
+          "tests/test_firefox_connector.py"
+        ],
+        "contract_symbols": [
+          "conduit.firefox.mozlz4.decompress_mozlz4_bytes",
+          "conduit.firefox.connector.FirefoxConnector",
+          "test_firefox_readonly_snapshot_and_mozlz4_session_ingest"
+        ],
+        "depends_on": [
+          "scope_conduit_domain"
+        ]
+      },
+      {
+        "scope_id": "scope_conduit_discord",
+        "owned_files": [
+          "src/conduit/discord/__init__.py",
+          "src/conduit/discord/connector.py",
+          "tests/test_discord_connector.py"
+        ],
+        "contract_symbols": [
+          "conduit.discord.connector.DiscordConnector",
+          "conduit.discord.connector.stage_discord_draft_locally",
+          "test_discord_snowflake_watermark_staging_and_rate_limit"
+        ],
+        "depends_on": [
+          "scope_conduit_domain"
+        ]
+      },
+      {
+        "scope_id": "scope_conduit_proton",
+        "owned_files": [
+          "src/conduit/proton/__init__.py",
+          "src/conduit/proton/connector.py",
+          "tests/test_proton_connector.py"
+        ],
+        "contract_symbols": [
+          "conduit.proton.connector.ProtonBridgeConnector",
+          "conduit.proton.connector.append_proton_draft_idempotent",
+          "test_proton_loopback_imap_ingest_draft_append_and_zero_smtp"
+        ],
+        "depends_on": [
+          "scope_conduit_domain"
+        ]
+      },
+      {
+        "scope_id": "scope_conduit_gateway",
+        "owned_files": [
+          "src/conduit/gateway/__init__.py",
+          "src/conduit/gateway/cli.py",
+          "src/conduit/gateway/lumo_bundle.py",
+          "src/conduit/gateway/mcp_server.py",
+          "src/conduit/gateway/sealer.py",
+          "tests/test_gateway_cli_mcp_and_lumo.py"
+        ],
+        "contract_symbols": [
+          "conduit.gateway.cli.run_conduit_cli",
+          "conduit.gateway.mcp_server.build_conduit_mcp_server",
+          "conduit.gateway.lumo_bundle.export_lumo_integration_bundle",
+          "conduit.gateway.sealer.seal_conduit_workspace",
+          "test_conduit_cli_dry_run_mcp_annotations_and_lumo_bundle"
+        ],
+        "depends_on": [
+          "scope_conduit_discord",
+          "scope_conduit_domain",
+          "scope_conduit_firefox",
+          "scope_conduit_proton"
+        ]
+      }
+    ],
+    "required_dependencies": [],
+    "consultation_targets": [],
+    "out_of_scope": [],
+    "open_ambiguities": []
+  },
+  "permit": {
+    "permit_id": "PERMIT-CONDUIT-V010",
+    "active_triggers": [
+      "constrained_domain",
+      "external_boundary",
+      "sensitive_context",
+      "universal",
+      "verification_suite"
+    ],
+    "bound_code_ids": [
+      "JBC-COG-001",
+      "JBC-COG-002",
+      "JBC-COG-003",
+      "JBC-COG-004",
+      "JBC-COG-005",
+      "JBC-COG-006",
+      "JBC-DBC-001",
+      "JBC-DBC-002",
+      "JBC-DBC-003",
+      "JBC-DBC-004",
+      "JBC-DBC-005",
+      "JBC-FLT-001",
+      "JBC-FLT-002",
+      "JBC-FLT-003",
+      "JBC-FLT-004",
+      "JBC-FLT-005",
+      "JBC-FLT-006",
+      "JBC-OBS-001",
+      "JBC-OBS-002",
+      "JBC-OBS-003",
+      "JBC-SEC-001",
+      "JBC-SEC-002",
+      "JBC-SEC-003",
+      "JBC-SEC-004",
+      "JBC-SEC-005",
+      "JBC-SEC-006",
+      "JBC-VRF-001",
+      "JBC-VRF-002",
+      "JBC-VRF-003",
+      "JBC-VRF-004",
+      "JBC-VRF-005",
+      "JBC-VRF-006"
+    ],
+    "variances": [],
+    "profile": "standard",
+    "thresholds": {
+      "max_cognitive_complexity": null,
+      "max_nesting_depth": null,
+      "max_parameter_count": null,
+      "max_statement_count": null
+    }
+  },
+  "behavior_graph": {
+    "name": "greenfield_contract_first",
+    "description": "Resolves under-specification via ELICIT, then enforces SPECIFY before SYNTHESIZE.",
+    "entry_id": "frame_initial",
+    "nodes": [
+      {
+        "id": "frame_initial",
+        "kind": "frame",
+        "label": "Detect underspecified domain invariants",
+        "rationale": ""
+      },
+      {
+        "id": "elicit_constraints",
+        "kind": "elicit",
+        "label": "Query user for domain boundary decisions",
+        "rationale": ""
+      },
+      {
+        "id": "reframe_resolved",
+        "kind": "frame",
+        "label": "Integrate resolved constraints into objective",
+        "rationale": ""
+      },
+      {
+        "id": "bind_design_codes",
+        "kind": "bind_codes",
+        "label": "Bind DbC and static typing building codes",
+        "rationale": ""
+      },
+      {
+        "id": "decompose_modules",
+        "kind": "decompose",
+        "label": "Partition module interfaces and write scopes",
+        "rationale": ""
+      },
+      {
+        "id": "checkpoint_repo",
+        "kind": "checkpoint",
+        "label": "Snapshot baseline repository state",
+        "rationale": ""
+      },
+      {
+        "id": "specify_contracts",
+        "kind": "specify",
+        "label": "Author Pydantic schemas and icontract invariants",
+        "rationale": ""
+      },
+      {
+        "id": "author_property_tests",
+        "kind": "instrument",
+        "label": "Author Hypothesis property test suite",
+        "rationale": ""
+      },
+      {
+        "id": "synthesize_module",
+        "kind": "synthesize",
+        "label": "Implement module against formal contracts",
+        "rationale": ""
+      },
+      {
+        "id": "verify_static_strict",
+        "kind": "verify_static",
+        "label": "Run strict mypy and ruff gates",
+        "rationale": ""
+      },
+      {
+        "id": "verify_properties",
+        "kind": "verify_dynamic",
+        "label": "Execute property and contract suite",
+        "rationale": ""
+      },
+      {
+        "id": "certify_module",
+        "kind": "certify",
+        "label": "Certify compliance and commit module",
+        "rationale": ""
+      }
+    ],
+    "edges": [
+      {
+        "source": "frame_initial",
+        "target": "elicit_constraints",
+        "condition": ""
+      },
+      {
+        "source": "elicit_constraints",
+        "target": "reframe_resolved",
+        "condition": ""
+      },
+      {
+        "source": "reframe_resolved",
+        "target": "bind_design_codes",
+        "condition": ""
+      },
+      {
+        "source": "bind_design_codes",
+        "target": "decompose_modules",
+        "condition": ""
+      },
+      {
+        "source": "decompose_modules",
+        "target": "checkpoint_repo",
+        "condition": ""
+      },
+      {
+        "source": "checkpoint_repo",
+        "target": "specify_contracts",
+        "condition": ""
+      },
+      {
+        "source": "specify_contracts",
+        "target": "author_property_tests",
+        "condition": ""
+      },
+      {
+        "source": "author_property_tests",
+        "target": "synthesize_module",
+        "condition": ""
+      },
+      {
+        "source": "synthesize_module",
+        "target": "verify_static_strict",
+        "condition": ""
+      },
+      {
+        "source": "verify_static_strict",
+        "target": "verify_properties",
+        "condition": ""
+      },
+      {
+        "source": "verify_properties",
+        "target": "certify_module",
+        "condition": ""
+      }
+    ]
+  },
+  "mutated_files": [
+    "src/conduit/__init__.py",
+    "src/conduit/discord/__init__.py",
+    "src/conduit/discord/connector.py",
+    "src/conduit/domain/__init__.py",
+    "src/conduit/domain/bounds.py",
+    "src/conduit/domain/sanitization.py",
+    "src/conduit/domain/schemas.py",
+    "src/conduit/firefox/__init__.py",
+    "src/conduit/firefox/connector.py",
+    "src/conduit/firefox/mozlz4.py",
+    "src/conduit/gateway/__init__.py",
+    "src/conduit/gateway/cli.py",
+    "src/conduit/gateway/lumo_bundle.py",
+    "src/conduit/gateway/mcp_server.py",
+    "src/conduit/gateway/sealer.py",
+    "src/conduit/proton/__init__.py",
+    "src/conduit/proton/connector.py",
+    "tests/test_bounds.py",
+    "tests/test_discord_connector.py",
+    "tests/test_domain_contracts.py",
+    "tests/test_firefox_connector.py",
+    "tests/test_gateway_cli_mcp_and_lumo.py",
+    "tests/test_proton_connector.py"
+  ],
+  "ratchet_scoped": false,
+  "require_smt_verification": true,
+  "target_blueprint": {
+    "schema_version": "1.3",
+    "title": "futileandstupid/conduit",
+    "profile": "standard",
+    "rooms": [
+      {
+        "room_id": "conduit",
+        "label": "conduit",
+        "member_id": ".",
+        "language": "python",
+        "wall_rating": "package_lobby",
+        "module_count": 1,
+        "max_modules": 35,
+        "public_symbol_count": 0,
+        "breaker_count": 0,
+        "topological_rank": 0,
+        "redline_status": "existing"
+      },
+      {
+        "room_id": "conduit/discord",
+        "label": "discord",
+        "member_id": ".",
+        "language": "python",
+        "wall_rating": "compartment_wall",
+        "module_count": 2,
+        "max_modules": 35,
+        "public_symbol_count": 10,
+        "breaker_count": 4,
+        "topological_rank": 1,
+        "redline_status": "existing"
+      },
+      {
+        "room_id": "conduit/domain",
+        "label": "domain",
+        "member_id": ".",
+        "language": "python",
+        "wall_rating": "compartment_wall",
+        "module_count": 4,
+        "max_modules": 35,
+        "public_symbol_count": 15,
+        "breaker_count": 15,
+        "topological_rank": 2,
+        "redline_status": "existing"
+      },
+      {
+        "room_id": "conduit/firefox",
+        "label": "firefox",
+        "member_id": ".",
+        "language": "python",
+        "wall_rating": "compartment_wall",
+        "module_count": 3,
+        "max_modules": 35,
+        "public_symbol_count": 6,
+        "breaker_count": 2,
+        "topological_rank": 1,
+        "redline_status": "existing"
+      },
+      {
+        "room_id": "conduit/gateway",
+        "label": "gateway",
+        "member_id": ".",
+        "language": "python",
+        "wall_rating": "compartment_wall",
+        "module_count": 5,
+        "max_modules": 35,
+        "public_symbol_count": 16,
+        "breaker_count": 16,
+        "topological_rank": 0,
+        "redline_status": "existing"
+      },
+      {
+        "room_id": "conduit/proton",
+        "label": "proton",
+        "member_id": ".",
+        "language": "python",
+        "wall_rating": "compartment_wall",
+        "module_count": 2,
+        "max_modules": 35,
+        "public_symbol_count": 11,
+        "breaker_count": 4,
+        "topological_rank": 1,
+        "redline_status": "existing"
+      }
+    ],
+    "walls": [
+      {
+        "wall_id": "wall:conduit:envelope",
+        "room_id": "conduit",
+        "adjacent_room_id": "",
+        "rating": "package_lobby",
+        "thickness_px": 1
+      },
+      {
+        "wall_id": "wall:conduit/discord:envelope",
+        "room_id": "conduit/discord",
+        "adjacent_room_id": "",
+        "rating": "compartment_wall",
+        "thickness_px": 2
+      },
+      {
+        "wall_id": "wall:conduit/domain:envelope",
+        "room_id": "conduit/domain",
+        "adjacent_room_id": "",
+        "rating": "compartment_wall",
+        "thickness_px": 2
+      },
+      {
+        "wall_id": "wall:conduit/firefox:envelope",
+        "room_id": "conduit/firefox",
+        "adjacent_room_id": "",
+        "rating": "compartment_wall",
+        "thickness_px": 2
+      },
+      {
+        "wall_id": "wall:conduit/gateway:envelope",
+        "room_id": "conduit/gateway",
+        "adjacent_room_id": "",
+        "rating": "compartment_wall",
+        "thickness_px": 2
+      },
+      {
+        "wall_id": "wall:conduit/proton:envelope",
+        "room_id": "conduit/proton",
+        "adjacent_room_id": "",
+        "rating": "compartment_wall",
+        "thickness_px": 2
+      },
+      {
+        "wall_id": "wall:conduit/discord|conduit/domain",
+        "room_id": "conduit/discord",
+        "adjacent_room_id": "conduit/domain",
+        "rating": "compartment_wall",
+        "thickness_px": 2
+      },
+      {
+        "wall_id": "wall:conduit/domain|conduit/firefox",
+        "room_id": "conduit/domain",
+        "adjacent_room_id": "conduit/firefox",
+        "rating": "compartment_wall",
+        "thickness_px": 2
+      },
+      {
+        "wall_id": "wall:conduit/discord|conduit/gateway",
+        "room_id": "conduit/discord",
+        "adjacent_room_id": "conduit/gateway",
+        "rating": "compartment_wall",
+        "thickness_px": 2
+      },
+      {
+        "wall_id": "wall:conduit/domain|conduit/gateway",
+        "room_id": "conduit/domain",
+        "adjacent_room_id": "conduit/gateway",
+        "rating": "compartment_wall",
+        "thickness_px": 2
+      },
+      {
+        "wall_id": "wall:conduit/firefox|conduit/gateway",
+        "room_id": "conduit/firefox",
+        "adjacent_room_id": "conduit/gateway",
+        "rating": "compartment_wall",
+        "thickness_px": 2
+      },
+      {
+        "wall_id": "wall:conduit/gateway|conduit/proton",
+        "room_id": "conduit/gateway",
+        "adjacent_room_id": "conduit/proton",
+        "rating": "compartment_wall",
+        "thickness_px": 2
+      },
+      {
+        "wall_id": "wall:conduit/domain|conduit/proton",
+        "room_id": "conduit/domain",
+        "adjacent_room_id": "conduit/proton",
+        "rating": "compartment_wall",
+        "thickness_px": 2
+      }
+    ],
+    "port_pins": [
+      {
+        "pin_id": "conduit/discord::in:BoundedChannelFetchLimit",
+        "room_id": "conduit/discord",
+        "symbol_name": "BoundedChannelFetchLimit",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/discord::in:DiscordConnector",
+        "room_id": "conduit/discord",
+        "symbol_name": "DiscordConnector",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/discord::in:DiscordJsonMap",
+        "room_id": "conduit/discord",
+        "symbol_name": "DiscordJsonMap",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/discord::in:DiscordJsonValue",
+        "room_id": "conduit/discord",
+        "symbol_name": "DiscordJsonValue",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/discord::in:DiscordMessageRecord",
+        "room_id": "conduit/discord",
+        "symbol_name": "DiscordMessageRecord",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/discord::in:DiscordPostRequest",
+        "room_id": "conduit/discord",
+        "symbol_name": "DiscordPostRequest",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/discord::in:advance_channel_snowflake_watermark",
+        "room_id": "conduit/discord",
+        "symbol_name": "advance_channel_snowflake_watermark",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/discord::in:post_discord_message_idempotent",
+        "room_id": "conduit/discord",
+        "symbol_name": "post_discord_message_idempotent",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/discord::in:stage_discord_draft_locally",
+        "room_id": "conduit/discord",
+        "symbol_name": "stage_discord_draft_locally",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:BoundedBridgePort",
+        "room_id": "conduit/domain",
+        "symbol_name": "BoundedBridgePort",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:BoundedDiscordBodyBytes",
+        "room_id": "conduit/domain",
+        "symbol_name": "BoundedDiscordBodyBytes",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:BoundedHttpTimeoutSec",
+        "room_id": "conduit/domain",
+        "symbol_name": "BoundedHttpTimeoutSec",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:BoundedMozLz4Bytes",
+        "room_id": "conduit/domain",
+        "symbol_name": "BoundedMozLz4Bytes",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:BoundedRateLimitWaitMs",
+        "room_id": "conduit/domain",
+        "symbol_name": "BoundedRateLimitWaitMs",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:CandidatePostureRank",
+        "room_id": "conduit/domain",
+        "symbol_name": "CandidatePostureRank",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:DEFAULT_INGEST_TIMESTAMP",
+        "room_id": "conduit/domain",
+        "symbol_name": "DEFAULT_INGEST_TIMESTAMP",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:DISCORD_API_V10_BASE_URL",
+        "room_id": "conduit/domain",
+        "symbol_name": "DISCORD_API_V10_BASE_URL",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:DiscordConnectorConfig",
+        "room_id": "conduit/domain",
+        "symbol_name": "DiscordConnectorConfig",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:DiscordMessagePostReceipt",
+        "room_id": "conduit/domain",
+        "symbol_name": "DiscordMessagePostReceipt",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:DiscordMessageText",
+        "room_id": "conduit/domain",
+        "symbol_name": "DiscordMessageText",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:DiscordOffsetMs",
+        "room_id": "conduit/domain",
+        "symbol_name": "DiscordOffsetMs",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:DiscordStagedDraft",
+        "room_id": "conduit/domain",
+        "symbol_name": "DiscordStagedDraft",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:EmailAddressStr",
+        "room_id": "conduit/domain",
+        "symbol_name": "EmailAddressStr",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:FirefoxConnectorConfig",
+        "room_id": "conduit/domain",
+        "symbol_name": "FirefoxConnectorConfig",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:MAX_BRIDGE_PORT",
+        "room_id": "conduit/domain",
+        "symbol_name": "MAX_BRIDGE_PORT",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:MAX_DISCORD_OFFSET_MS",
+        "room_id": "conduit/domain",
+        "symbol_name": "MAX_DISCORD_OFFSET_MS",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:MAX_DISCORD_SNOWFLAKE_UINT64",
+        "room_id": "conduit/domain",
+        "symbol_name": "MAX_DISCORD_SNOWFLAKE_UINT64",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:MAX_HTTP_TIMEOUT_SEC",
+        "room_id": "conduit/domain",
+        "symbol_name": "MAX_HTTP_TIMEOUT_SEC",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:MAX_RATE_LIMIT_WAIT_MS",
+        "room_id": "conduit/domain",
+        "symbol_name": "MAX_RATE_LIMIT_WAIT_MS",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:MAX_SNOWFLAKE_LOW22",
+        "room_id": "conduit/domain",
+        "symbol_name": "MAX_SNOWFLAKE_LOW22",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:MIN_BRIDGE_PORT",
+        "room_id": "conduit/domain",
+        "symbol_name": "MIN_BRIDGE_PORT",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:MIN_HTTP_TIMEOUT_SEC",
+        "room_id": "conduit/domain",
+        "symbol_name": "MIN_HTTP_TIMEOUT_SEC",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:PROTON_BRIDGE_LOOPBACK_HOST",
+        "room_id": "conduit/domain",
+        "symbol_name": "PROTON_BRIDGE_LOOPBACK_HOST",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:ProtonBridgeConfig",
+        "room_id": "conduit/domain",
+        "symbol_name": "ProtonBridgeConfig",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:ProtonDraftAppendReceipt",
+        "room_id": "conduit/domain",
+        "symbol_name": "ProtonDraftAppendReceipt",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:ProtonMailDraftSpec",
+        "room_id": "conduit/domain",
+        "symbol_name": "ProtonMailDraftSpec",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:SanitizedUrlStr",
+        "room_id": "conduit/domain",
+        "symbol_name": "SanitizedUrlStr",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:SnowflakeIdStr",
+        "room_id": "conduit/domain",
+        "symbol_name": "SnowflakeIdStr",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:SnowflakeLow22",
+        "room_id": "conduit/domain",
+        "symbol_name": "SnowflakeLow22",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:admits_proton_posture",
+        "room_id": "conduit/domain",
+        "symbol_name": "admits_proton_posture",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:clamp_bridge_port",
+        "room_id": "conduit/domain",
+        "symbol_name": "clamp_bridge_port",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:clamp_http_timeout_sec",
+        "room_id": "conduit/domain",
+        "symbol_name": "clamp_http_timeout_sec",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:clamp_rate_limit_wait_ms",
+        "room_id": "conduit/domain",
+        "symbol_name": "clamp_rate_limit_wait_ms",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:is_monotonic_snowflake_advance",
+        "room_id": "conduit/domain",
+        "symbol_name": "is_monotonic_snowflake_advance",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:sanitize_captured_url",
+        "room_id": "conduit/domain",
+        "symbol_name": "sanitize_captured_url",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:split_discord_snowflake",
+        "room_id": "conduit/domain",
+        "symbol_name": "split_discord_snowflake",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/domain::in:validate_snowflake_id",
+        "room_id": "conduit/domain",
+        "symbol_name": "validate_snowflake_id",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/firefox::in:BoundedFirefoxQueryLimit",
+        "room_id": "conduit/firefox",
+        "symbol_name": "BoundedFirefoxQueryLimit",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/firefox::in:BoundedMozLz4InputBytes",
+        "room_id": "conduit/firefox",
+        "symbol_name": "BoundedMozLz4InputBytes",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/firefox::in:BoundedMozLz4OutputBytes",
+        "room_id": "conduit/firefox",
+        "symbol_name": "BoundedMozLz4OutputBytes",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/firefox::in:FirefoxArtifactKind",
+        "room_id": "conduit/firefox",
+        "symbol_name": "FirefoxArtifactKind",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/firefox::in:FirefoxConnector",
+        "room_id": "conduit/firefox",
+        "symbol_name": "FirefoxConnector",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/firefox::in:FirefoxContextRecord",
+        "room_id": "conduit/firefox",
+        "symbol_name": "FirefoxContextRecord",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/firefox::in:FirefoxJsonMap",
+        "room_id": "conduit/firefox",
+        "symbol_name": "FirefoxJsonMap",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/firefox::in:FirefoxJsonValue",
+        "room_id": "conduit/firefox",
+        "symbol_name": "FirefoxJsonValue",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/firefox::in:MOZLZ4_MAGIC",
+        "room_id": "conduit/firefox",
+        "symbol_name": "MOZLZ4_MAGIC",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/firefox::in:decompress_mozlz4_bytes",
+        "room_id": "conduit/firefox",
+        "symbol_name": "decompress_mozlz4_bytes",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/firefox::in:resolve_firefox_profile_dir",
+        "room_id": "conduit/firefox",
+        "symbol_name": "resolve_firefox_profile_dir",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:CliArgvSeq",
+        "room_id": "conduit/gateway",
+        "symbol_name": "CliArgvSeq",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:CliDraftMailReport",
+        "room_id": "conduit/gateway",
+        "symbol_name": "CliDraftMailReport",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:CliExitCode",
+        "room_id": "conduit/gateway",
+        "symbol_name": "CliExitCode",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:CliIngestReport",
+        "room_id": "conduit/gateway",
+        "symbol_name": "CliIngestReport",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:ConduitCliDependencies",
+        "room_id": "conduit/gateway",
+        "symbol_name": "ConduitCliDependencies",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:GuardedGateRunner",
+        "room_id": "conduit/gateway",
+        "symbol_name": "GuardedGateRunner",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:LumoBundleExportReport",
+        "room_id": "conduit/gateway",
+        "symbol_name": "LumoBundleExportReport",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:LumoMcpManifest",
+        "room_id": "conduit/gateway",
+        "symbol_name": "LumoMcpManifest",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:LumoMcpServerEntry",
+        "room_id": "conduit/gateway",
+        "symbol_name": "LumoMcpServerEntry",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:McpCapabilitiesReport",
+        "room_id": "conduit/gateway",
+        "symbol_name": "McpCapabilitiesReport",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:McpConnectorIngestReport",
+        "room_id": "conduit/gateway",
+        "symbol_name": "McpConnectorIngestReport",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:SealedArtifactText",
+        "room_id": "conduit/gateway",
+        "symbol_name": "SealedArtifactText",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:atomic_write_contained_text",
+        "room_id": "conduit/gateway",
+        "symbol_name": "atomic_write_contained_text",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:build_conduit_mcp_server",
+        "room_id": "conduit/gateway",
+        "symbol_name": "build_conduit_mcp_server",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:export_lumo_integration_bundle",
+        "room_id": "conduit/gateway",
+        "symbol_name": "export_lumo_integration_bundle",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:main",
+        "room_id": "conduit/gateway",
+        "symbol_name": "main",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:run_conduit_cli",
+        "room_id": "conduit/gateway",
+        "symbol_name": "run_conduit_cli",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:run_conduit_mcp_stdio",
+        "room_id": "conduit/gateway",
+        "symbol_name": "run_conduit_mcp_stdio",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:seal_conduit_workspace",
+        "room_id": "conduit/gateway",
+        "symbol_name": "seal_conduit_workspace",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::in:write_sealed_pair_transactional",
+        "room_id": "conduit/gateway",
+        "symbol_name": "write_sealed_pair_transactional",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/proton::in:BoundedImapFetchLimit",
+        "room_id": "conduit/proton",
+        "symbol_name": "BoundedImapFetchLimit",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/proton::in:BoundedRfc822Bytes",
+        "room_id": "conduit/proton",
+        "symbol_name": "BoundedRfc822Bytes",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/proton::in:LoopbackBridgeImapTransport",
+        "room_id": "conduit/proton",
+        "symbol_name": "LoopbackBridgeImapTransport",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/proton::in:ProtonBridgeConnector",
+        "room_id": "conduit/proton",
+        "symbol_name": "ProtonBridgeConnector",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/proton::in:ProtonImapTransportPort",
+        "room_id": "conduit/proton",
+        "symbol_name": "ProtonImapTransportPort",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/proton::in:ProtonJsonMap",
+        "room_id": "conduit/proton",
+        "symbol_name": "ProtonJsonMap",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/proton::in:ProtonJsonValue",
+        "room_id": "conduit/proton",
+        "symbol_name": "ProtonJsonValue",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/proton::in:ProtonMailRecord",
+        "room_id": "conduit/proton",
+        "symbol_name": "ProtonMailRecord",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/proton::in:ProtonRuntimeDeps",
+        "room_id": "conduit/proton",
+        "symbol_name": "ProtonRuntimeDeps",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/proton::in:append_proton_draft_idempotent",
+        "room_id": "conduit/proton",
+        "symbol_name": "append_proton_draft_idempotent",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/proton::in:build_proton_bridge_tls_context",
+        "room_id": "conduit/proton",
+        "symbol_name": "build_proton_bridge_tls_context",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/proton::in:build_rfc5322_draft_bytes",
+        "room_id": "conduit/proton",
+        "symbol_name": "build_rfc5322_draft_bytes",
+        "direction": "inbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/discord::out:conduit/domain",
+        "room_id": "conduit/discord",
+        "symbol_name": "out->conduit/domain",
+        "direction": "outbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/firefox::out:conduit/domain",
+        "room_id": "conduit/firefox",
+        "symbol_name": "out->conduit/domain",
+        "direction": "outbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::out:conduit/discord",
+        "room_id": "conduit/gateway",
+        "symbol_name": "out->conduit/discord",
+        "direction": "outbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::out:conduit/domain",
+        "room_id": "conduit/gateway",
+        "symbol_name": "out->conduit/domain",
+        "direction": "outbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::out:conduit/firefox",
+        "room_id": "conduit/gateway",
+        "symbol_name": "out->conduit/firefox",
+        "direction": "outbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/gateway::out:conduit/proton",
+        "room_id": "conduit/gateway",
+        "symbol_name": "out->conduit/proton",
+        "direction": "outbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      },
+      {
+        "pin_id": "conduit/proton::out:conduit/domain",
+        "room_id": "conduit/proton",
+        "symbol_name": "out->conduit/domain",
+        "direction": "outbound_port",
+        "has_circuit_breaker": true,
+        "redline_status": "existing"
+      }
+    ],
+    "circuit_breakers": [
+      {
+        "breaker_id": "conduit/discord::cb:DiscordPostRequest",
+        "room_id": "conduit/discord",
+        "symbol_name": "DiscordPostRequest",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/discord::cb:advance_channel_snowflake_watermark",
+        "room_id": "conduit/discord",
+        "symbol_name": "advance_channel_snowflake_watermark",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/discord::cb:post_discord_message_idempotent",
+        "room_id": "conduit/discord",
+        "symbol_name": "post_discord_message_idempotent",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/discord::cb:stage_discord_draft_locally",
+        "room_id": "conduit/discord",
+        "symbol_name": "stage_discord_draft_locally",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/domain::cb:DiscordConnectorConfig",
+        "room_id": "conduit/domain",
+        "symbol_name": "DiscordConnectorConfig",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/domain::cb:DiscordMessagePostReceipt",
+        "room_id": "conduit/domain",
+        "symbol_name": "DiscordMessagePostReceipt",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/domain::cb:DiscordStagedDraft",
+        "room_id": "conduit/domain",
+        "symbol_name": "DiscordStagedDraft",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/domain::cb:FirefoxConnectorConfig",
+        "room_id": "conduit/domain",
+        "symbol_name": "FirefoxConnectorConfig",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/domain::cb:ProtonBridgeConfig",
+        "room_id": "conduit/domain",
+        "symbol_name": "ProtonBridgeConfig",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/domain::cb:ProtonDraftAppendReceipt",
+        "room_id": "conduit/domain",
+        "symbol_name": "ProtonDraftAppendReceipt",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/domain::cb:ProtonMailDraftSpec",
+        "room_id": "conduit/domain",
+        "symbol_name": "ProtonMailDraftSpec",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/domain::cb:admits_proton_posture",
+        "room_id": "conduit/domain",
+        "symbol_name": "admits_proton_posture",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/domain::cb:clamp_bridge_port",
+        "room_id": "conduit/domain",
+        "symbol_name": "clamp_bridge_port",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/domain::cb:clamp_http_timeout_sec",
+        "room_id": "conduit/domain",
+        "symbol_name": "clamp_http_timeout_sec",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/domain::cb:clamp_rate_limit_wait_ms",
+        "room_id": "conduit/domain",
+        "symbol_name": "clamp_rate_limit_wait_ms",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/domain::cb:is_monotonic_snowflake_advance",
+        "room_id": "conduit/domain",
+        "symbol_name": "is_monotonic_snowflake_advance",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/domain::cb:sanitize_captured_url",
+        "room_id": "conduit/domain",
+        "symbol_name": "sanitize_captured_url",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/domain::cb:split_discord_snowflake",
+        "room_id": "conduit/domain",
+        "symbol_name": "split_discord_snowflake",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/domain::cb:validate_snowflake_id",
+        "room_id": "conduit/domain",
+        "symbol_name": "validate_snowflake_id",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/firefox::cb:decompress_mozlz4_bytes",
+        "room_id": "conduit/firefox",
+        "symbol_name": "decompress_mozlz4_bytes",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/firefox::cb:resolve_firefox_profile_dir",
+        "room_id": "conduit/firefox",
+        "symbol_name": "resolve_firefox_profile_dir",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:CliDraftMailReport",
+        "room_id": "conduit/gateway",
+        "symbol_name": "CliDraftMailReport",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:CliIngestReport",
+        "room_id": "conduit/gateway",
+        "symbol_name": "CliIngestReport",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:ConduitCliDependencies",
+        "room_id": "conduit/gateway",
+        "symbol_name": "ConduitCliDependencies",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:LumoBundleExportReport",
+        "room_id": "conduit/gateway",
+        "symbol_name": "LumoBundleExportReport",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:LumoMcpManifest",
+        "room_id": "conduit/gateway",
+        "symbol_name": "LumoMcpManifest",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:LumoMcpServerEntry",
+        "room_id": "conduit/gateway",
+        "symbol_name": "LumoMcpServerEntry",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:McpCapabilitiesReport",
+        "room_id": "conduit/gateway",
+        "symbol_name": "McpCapabilitiesReport",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:McpConnectorIngestReport",
+        "room_id": "conduit/gateway",
+        "symbol_name": "McpConnectorIngestReport",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:atomic_write_contained_text",
+        "room_id": "conduit/gateway",
+        "symbol_name": "atomic_write_contained_text",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:build_conduit_mcp_server",
+        "room_id": "conduit/gateway",
+        "symbol_name": "build_conduit_mcp_server",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:export_lumo_integration_bundle",
+        "room_id": "conduit/gateway",
+        "symbol_name": "export_lumo_integration_bundle",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:main",
+        "room_id": "conduit/gateway",
+        "symbol_name": "main",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:run_conduit_cli",
+        "room_id": "conduit/gateway",
+        "symbol_name": "run_conduit_cli",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:run_conduit_mcp_stdio",
+        "room_id": "conduit/gateway",
+        "symbol_name": "run_conduit_mcp_stdio",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:seal_conduit_workspace",
+        "room_id": "conduit/gateway",
+        "symbol_name": "seal_conduit_workspace",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/gateway::cb:write_sealed_pair_transactional",
+        "room_id": "conduit/gateway",
+        "symbol_name": "write_sealed_pair_transactional",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/proton::cb:ProtonRuntimeDeps",
+        "room_id": "conduit/proton",
+        "symbol_name": "ProtonRuntimeDeps",
+        "guard_kind": "strict_schema"
+      },
+      {
+        "breaker_id": "conduit/proton::cb:append_proton_draft_idempotent",
+        "room_id": "conduit/proton",
+        "symbol_name": "append_proton_draft_idempotent",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/proton::cb:build_proton_bridge_tls_context",
+        "room_id": "conduit/proton",
+        "symbol_name": "build_proton_bridge_tls_context",
+        "guard_kind": "jezz_callable"
+      },
+      {
+        "breaker_id": "conduit/proton::cb:build_rfc5322_draft_bytes",
+        "room_id": "conduit/proton",
+        "symbol_name": "build_rfc5322_draft_bytes",
+        "guard_kind": "jezz_callable"
+      }
+    ],
+    "buses": [
+      {
+        "bus_id": "conduit/discord->conduit/domain",
+        "source_room": "conduit/discord",
+        "target_room": "conduit/domain",
+        "port_symbols": [
+          "DiscordMessagePostReceipt",
+          "DiscordStagedDraft",
+          "clamp_http_timeout_sec",
+          "clamp_rate_limit_wait_ms",
+          "is_monotonic_snowflake_advance",
+          "sanitize_captured_url",
+          "split_discord_snowflake",
+          "validate_snowflake_id"
+        ],
+        "call_count": 20,
+        "has_breaker_guard": true,
+        "redline_status": "existing"
+      },
+      {
+        "bus_id": "conduit/firefox->conduit/domain",
+        "source_room": "conduit/firefox",
+        "target_room": "conduit/domain",
+        "port_symbols": [
+          "sanitize_captured_url"
+        ],
+        "call_count": 1,
+        "has_breaker_guard": true,
+        "redline_status": "existing"
+      },
+      {
+        "bus_id": "conduit/gateway->conduit/discord",
+        "source_room": "conduit/gateway",
+        "target_room": "conduit/discord",
+        "port_symbols": [
+          "DiscordConnector"
+        ],
+        "call_count": 1,
+        "has_breaker_guard": true,
+        "redline_status": "existing"
+      },
+      {
+        "bus_id": "conduit/gateway->conduit/domain",
+        "source_room": "conduit/gateway",
+        "target_room": "conduit/domain",
+        "port_symbols": [
+          "DiscordConnectorConfig",
+          "FirefoxConnectorConfig",
+          "ProtonMailDraftSpec"
+        ],
+        "call_count": 3,
+        "has_breaker_guard": true,
+        "redline_status": "existing"
+      },
+      {
+        "bus_id": "conduit/gateway->conduit/firefox",
+        "source_room": "conduit/gateway",
+        "target_room": "conduit/firefox",
+        "port_symbols": [
+          "FirefoxConnector"
+        ],
+        "call_count": 1,
+        "has_breaker_guard": true,
+        "redline_status": "existing"
+      },
+      {
+        "bus_id": "conduit/gateway->conduit/proton",
+        "source_room": "conduit/gateway",
+        "target_room": "conduit/proton",
+        "port_symbols": [
+          "ProtonBridgeConnector",
+          "append_proton_draft_idempotent",
+          "build_rfc5322_draft_bytes"
+        ],
+        "call_count": 3,
+        "has_breaker_guard": true,
+        "redline_status": "existing"
+      },
+      {
+        "bus_id": "conduit/proton->conduit/domain",
+        "source_room": "conduit/proton",
+        "target_room": "conduit/domain",
+        "port_symbols": [
+          "ProtonDraftAppendReceipt",
+          "ProtonMailDraftSpec",
+          "admits_proton_posture",
+          "clamp_bridge_port",
+          "clamp_http_timeout_sec",
+          "sanitize_captured_url"
+        ],
+        "call_count": 7,
+        "has_breaker_guard": true,
+        "redline_status": "existing"
+      }
+    ],
+    "external_risers": [
+      {
+        "riser_id": "conduit/discord=>riser:external_package:alloy",
+        "room_id": "conduit/discord",
+        "kind": "external_package",
+        "target_name": "alloy",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/discord=>riser:external_package:augur",
+        "room_id": "conduit/discord",
+        "kind": "external_package",
+        "target_name": "augur",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/discord=>riser:external_package:bedrock",
+        "room_id": "conduit/discord",
+        "kind": "external_package",
+        "target_name": "bedrock",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/discord=>riser:external_package:jezz",
+        "room_id": "conduit/discord",
+        "kind": "external_package",
+        "target_name": "jezz",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/discord=>riser:external_package:pydantic",
+        "room_id": "conduit/discord",
+        "kind": "external_package",
+        "target_name": "pydantic",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/discord=>riser:network_io:httpx",
+        "room_id": "conduit/discord",
+        "kind": "network_io",
+        "target_name": "httpx",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/domain=>riser:external_package:alloy",
+        "room_id": "conduit/domain",
+        "kind": "external_package",
+        "target_name": "alloy",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/domain=>riser:external_package:bedrock",
+        "room_id": "conduit/domain",
+        "kind": "external_package",
+        "target_name": "bedrock",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/domain=>riser:external_package:icontract",
+        "room_id": "conduit/domain",
+        "kind": "external_package",
+        "target_name": "icontract",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/domain=>riser:external_package:jezz",
+        "room_id": "conduit/domain",
+        "kind": "external_package",
+        "target_name": "jezz",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/domain=>riser:external_package:pydantic",
+        "room_id": "conduit/domain",
+        "kind": "external_package",
+        "target_name": "pydantic",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/domain=>riser:network_io:urllib",
+        "room_id": "conduit/domain",
+        "kind": "network_io",
+        "target_name": "urllib",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/firefox=>riser:database_io:sqlite3",
+        "room_id": "conduit/firefox",
+        "kind": "database_io",
+        "target_name": "sqlite3",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/firefox=>riser:external_package:alloy",
+        "room_id": "conduit/firefox",
+        "kind": "external_package",
+        "target_name": "alloy",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/firefox=>riser:external_package:augur",
+        "room_id": "conduit/firefox",
+        "kind": "external_package",
+        "target_name": "augur",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/firefox=>riser:external_package:icontract",
+        "room_id": "conduit/firefox",
+        "kind": "external_package",
+        "target_name": "icontract",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/firefox=>riser:external_package:jezz",
+        "room_id": "conduit/firefox",
+        "kind": "external_package",
+        "target_name": "jezz",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/firefox=>riser:external_package:pydantic",
+        "room_id": "conduit/firefox",
+        "kind": "external_package",
+        "target_name": "pydantic",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/gateway=>riser:external_package:alloy",
+        "room_id": "conduit/gateway",
+        "kind": "external_package",
+        "target_name": "alloy",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/gateway=>riser:external_package:augur",
+        "room_id": "conduit/gateway",
+        "kind": "external_package",
+        "target_name": "augur",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/gateway=>riser:external_package:bedrock",
+        "room_id": "conduit/gateway",
+        "kind": "external_package",
+        "target_name": "bedrock",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/gateway=>riser:external_package:jezz",
+        "room_id": "conduit/gateway",
+        "kind": "external_package",
+        "target_name": "jezz",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/gateway=>riser:external_package:mcp",
+        "room_id": "conduit/gateway",
+        "kind": "external_package",
+        "target_name": "mcp",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/gateway=>riser:external_package:pydantic",
+        "room_id": "conduit/gateway",
+        "kind": "external_package",
+        "target_name": "pydantic",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/gateway=>riser:network_io:httpx",
+        "room_id": "conduit/gateway",
+        "kind": "network_io",
+        "target_name": "httpx",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/proton=>riser:external_package:alloy",
+        "room_id": "conduit/proton",
+        "kind": "external_package",
+        "target_name": "alloy",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/proton=>riser:external_package:augur",
+        "room_id": "conduit/proton",
+        "kind": "external_package",
+        "target_name": "augur",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/proton=>riser:external_package:bedrock",
+        "room_id": "conduit/proton",
+        "kind": "external_package",
+        "target_name": "bedrock",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/proton=>riser:external_package:jezz",
+        "room_id": "conduit/proton",
+        "kind": "external_package",
+        "target_name": "jezz",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/proton=>riser:external_package:pydantic",
+        "room_id": "conduit/proton",
+        "kind": "external_package",
+        "target_name": "pydantic",
+        "redline_status": "existing"
+      },
+      {
+        "riser_id": "conduit/proton=>riser:network_io:ssl",
+        "room_id": "conduit/proton",
+        "kind": "network_io",
+        "target_name": "ssl",
+        "redline_status": "existing"
+      }
+    ],
+    "invariant_pins": [],
+    "redlines": [],
+    "netlist_digest": "sha256:acf49d13982f855b5da95cd440f8f961497a0c0fd83e5b746f7dde02bea7dcef"
+  },
+  "inspection_report": {
+    "permit_id": "PERMIT-CONDUIT-V010",
+    "ruling": "approved",
+    "auto_detected_triggers": [
+      "constrained_domain",
+      "external_boundary",
+      "universal",
+      "verification_suite"
+    ],
+    "effective_code_ids": [
+      "JBC-COG-001",
+      "JBC-COG-002",
+      "JBC-COG-003",
+      "JBC-COG-004",
+      "JBC-COG-005",
+      "JBC-COG-006",
+      "JBC-DBC-001",
+      "JBC-DBC-002",
+      "JBC-DBC-003",
+      "JBC-DBC-004",
+      "JBC-DBC-005",
+      "JBC-FLT-001",
+      "JBC-FLT-002",
+      "JBC-FLT-003",
+      "JBC-FLT-004",
+      "JBC-FLT-005",
+      "JBC-FLT-006",
+      "JBC-OBS-001",
+      "JBC-OBS-002",
+      "JBC-OBS-003",
+      "JBC-SEC-001",
+      "JBC-SEC-002",
+      "JBC-SEC-003",
+      "JBC-SEC-004",
+      "JBC-SEC-005",
+      "JBC-SEC-006",
+      "JBC-VRF-001",
+      "JBC-VRF-002",
+      "JBC-VRF-003",
+      "JBC-VRF-004",
+      "JBC-VRF-005",
+      "JBC-VRF-006"
+    ],
+    "section_verdicts": [
+      {
+        "code_id": "JBC-COG-001",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-COG-002",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-COG-003",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via module_graph: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-COG-004",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-COG-005",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-COG-006",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via module_graph: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-DBC-001",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-DBC-002",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-DBC-003",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-DBC-004",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-DBC-005",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-FLT-001",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-FLT-002",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-FLT-003",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-FLT-004",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-FLT-005",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-FLT-006",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-OBS-001",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-OBS-002",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-OBS-003",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-SEC-001",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-SEC-002",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-SEC-003",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-SEC-004",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-SEC-005",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-SEC-006",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-VRF-001",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via ast_static: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-VRF-002",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via token_lexical: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-VRF-003",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via module_graph: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-VRF-004",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via token_lexical: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-VRF-005",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via gate_attestation: 0 violation(s), 0 waived."
+      },
+      {
+        "code_id": "JBC-VRF-006",
+        "passed": true,
+        "violation_count": 0,
+        "waived_count": 0,
+        "evidence_summary": "Inspected 23 unit(s) via gate_attestation: 0 violation(s), 0 waived."
+      }
+    ],
+    "findings": []
+  },
+  "certificate": {
+    "permit_id": "PERMIT-CONDUIT-V010",
+    "ruling": "approved",
+    "cited_code_ids": [
+      "JBC-COG-001",
+      "JBC-COG-002",
+      "JBC-COG-003",
+      "JBC-COG-004",
+      "JBC-COG-005",
+      "JBC-COG-006",
+      "JBC-DBC-001",
+      "JBC-DBC-002",
+      "JBC-DBC-003",
+      "JBC-DBC-004",
+      "JBC-DBC-005",
+      "JBC-FLT-001",
+      "JBC-FLT-002",
+      "JBC-FLT-003",
+      "JBC-FLT-004",
+      "JBC-FLT-005",
+      "JBC-FLT-006",
+      "JBC-OBS-001",
+      "JBC-OBS-002",
+      "JBC-OBS-003",
+      "JBC-SEC-001",
+      "JBC-SEC-002",
+      "JBC-SEC-003",
+      "JBC-SEC-004",
+      "JBC-SEC-005",
+      "JBC-SEC-006",
+      "JBC-VRF-001",
+      "JBC-VRF-002",
+      "JBC-VRF-003",
+      "JBC-VRF-004",
+      "JBC-VRF-005",
+      "JBC-VRF-006"
+    ],
+    "exercised_variance_ids": [],
+    "artifact_digest": "f52f2a9dfa17f6b05a9bad1aada85f1d1c6074be71f4b840a115727d910911a8",
+    "blueprint_netlist_digest": "sha256:acf49d13982f855b5da95cd440f8f961497a0c0fd83e5b746f7dde02bea7dcef",
+    "smt_proof_digest": "sha256:9919cdc3617847a60eed4b6e9487555e115ca769dd58cee5ef2c0b57676bea6e",
+    "proved_deductive_count": 6,
+    "inspector_seal": "sha256:2ca698269ccdacfa23341d99ef6716614c96863c60103745e1cfeb02392b351e"
+  }
+}
