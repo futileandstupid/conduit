@@ -1,0 +1,12 @@
+{
+  "permit_id": "PRM-CONDUIT-04-PROTON-FIX",
+  "mandate_id": "MND-CONDUIT-04-PROTON-TESTFIX",
+  "head_sha": "a9022ab34b51c9881b4d5882844196e38f76296f",
+  "red_attestation_digest": "",
+  "green_test_digest": "sha256:0522d4916c5c413b83f6a1da5b156bd6c610bdbea2d43cbb6f282ec6aa51416c",
+  "artifact_digest": "sha256:b694fe6f5c9903964d2e33174f91c36a6b7466e620de92d7a9ab070cc74eff7c",
+  "dossier_relpath": ".jezz/dossiers/PRM-CONDUIT-04-PROTON-FIX.json",
+  "contract_obligations_checked": 0,
+  "sealed_at_iso": "2026-12-15T22:09:29Z",
+  "receipt_seal": "sha256:85a159c6e666da3c08b2601944cd52dfebe22e33733d2690bef859a4476ad604"
+}

@@ -61,6 +61,31 @@
         "conduit.discord.connector.stage_discord_draft_locally",
         "test_discord_snowflake_watermark_staging_and_rate_limit"
       ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-04-PROTON",
+      "title": "Slice 4 — Loopback Proton Bridge IMAP/Drafts Connector with Pinned TLS and Zero SMTP",
+      "artifact_digest": "4cd0063e415ce11fdd54a413e9e112234b29fffd8e9439394c3d9df4331ffc4e",
+      "invariants": [
+        "INV-008 (conduit.proton.connector.ProtonBridgeConnector): Proton Bridge connections bind exclusively to literal loopback 127.0.0.1 on clamped [1024, 65535] ports with Bridge CA certificate verification and host-resolved CredentialVaultUriRef credentials.",
+        "INV-009 (conduit.proton.connector.append_proton_draft_idempotent): The repository imports zero smtplib or SMTP submission primitives, caps Proton capabilities at DRAFT_ONLY (rank <= 1) via IMAP APPEND to Drafts, and enforces optimistic-CAS correlation-key deduplication with bounded stale in_flight lease recovery."
+      ],
+      "contract_symbols": [
+        "conduit.proton.connector.ProtonBridgeConnector",
+        "conduit.proton.connector.append_proton_draft_idempotent",
+        "test_proton_loopback_imap_ingest_draft_append_and_zero_smtp"
+      ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-04-PROTON-TESTFIX",
+      "title": "Slice 4 Test CA Fixture Linux Portability",
+      "artifact_digest": "b694fe6f5c9903964d2e33174f91c36a6b7466e620de92d7a9ab070cc74eff7c",
+      "invariants": [
+        "INV-008 (test_proton_loopback_imap_ingest_draft_append_and_zero_smtp): Proton Bridge pinned CA TLS verification tests run deterministically on both macOS and Linux OpenSSL capath runners."
+      ],
+      "contract_symbols": [
+        "test_proton_loopback_imap_ingest_draft_append_and_zero_smtp"
+      ]
     }
   ],
   "architectural_notes": [],
