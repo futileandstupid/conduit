@@ -26,6 +26,19 @@
       "max_modules": 35,
       "public_symbol_count": 15,
       "breaker_count": 15,
+      "topological_rank": 1,
+      "redline_status": "existing"
+    },
+    {
+      "room_id": "conduit/firefox",
+      "label": "firefox",
+      "member_id": ".",
+      "language": "python",
+      "wall_rating": "compartment_wall",
+      "module_count": 3,
+      "max_modules": 35,
+      "public_symbol_count": 6,
+      "breaker_count": 2,
       "topological_rank": 0,
       "redline_status": "existing"
     }
@@ -42,6 +55,20 @@
       "wall_id": "wall:conduit/domain:envelope",
       "room_id": "conduit/domain",
       "adjacent_room_id": "",
+      "rating": "compartment_wall",
+      "thickness_px": 2
+    },
+    {
+      "wall_id": "wall:conduit/firefox:envelope",
+      "room_id": "conduit/firefox",
+      "adjacent_room_id": "",
+      "rating": "compartment_wall",
+      "thickness_px": 2
+    },
+    {
+      "wall_id": "wall:conduit/domain|conduit/firefox",
+      "room_id": "conduit/domain",
+      "adjacent_room_id": "conduit/firefox",
       "rating": "compartment_wall",
       "thickness_px": 2
     }
@@ -350,6 +377,102 @@
       "direction": "inbound_port",
       "has_circuit_breaker": true,
       "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/firefox::in:BoundedFirefoxQueryLimit",
+      "room_id": "conduit/firefox",
+      "symbol_name": "BoundedFirefoxQueryLimit",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/firefox::in:BoundedMozLz4InputBytes",
+      "room_id": "conduit/firefox",
+      "symbol_name": "BoundedMozLz4InputBytes",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/firefox::in:BoundedMozLz4OutputBytes",
+      "room_id": "conduit/firefox",
+      "symbol_name": "BoundedMozLz4OutputBytes",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/firefox::in:FirefoxArtifactKind",
+      "room_id": "conduit/firefox",
+      "symbol_name": "FirefoxArtifactKind",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/firefox::in:FirefoxConnector",
+      "room_id": "conduit/firefox",
+      "symbol_name": "FirefoxConnector",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/firefox::in:FirefoxContextRecord",
+      "room_id": "conduit/firefox",
+      "symbol_name": "FirefoxContextRecord",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/firefox::in:FirefoxJsonMap",
+      "room_id": "conduit/firefox",
+      "symbol_name": "FirefoxJsonMap",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/firefox::in:FirefoxJsonValue",
+      "room_id": "conduit/firefox",
+      "symbol_name": "FirefoxJsonValue",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/firefox::in:MOZLZ4_MAGIC",
+      "room_id": "conduit/firefox",
+      "symbol_name": "MOZLZ4_MAGIC",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/firefox::in:decompress_mozlz4_bytes",
+      "room_id": "conduit/firefox",
+      "symbol_name": "decompress_mozlz4_bytes",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/firefox::in:resolve_firefox_profile_dir",
+      "room_id": "conduit/firefox",
+      "symbol_name": "resolve_firefox_profile_dir",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/firefox::out:conduit/domain",
+      "room_id": "conduit/firefox",
+      "symbol_name": "out->conduit/domain",
+      "direction": "outbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
     }
   ],
   "circuit_breakers": [
@@ -442,9 +565,33 @@
       "room_id": "conduit/domain",
       "symbol_name": "validate_snowflake_id",
       "guard_kind": "jezz_callable"
+    },
+    {
+      "breaker_id": "conduit/firefox::cb:decompress_mozlz4_bytes",
+      "room_id": "conduit/firefox",
+      "symbol_name": "decompress_mozlz4_bytes",
+      "guard_kind": "jezz_callable"
+    },
+    {
+      "breaker_id": "conduit/firefox::cb:resolve_firefox_profile_dir",
+      "room_id": "conduit/firefox",
+      "symbol_name": "resolve_firefox_profile_dir",
+      "guard_kind": "jezz_callable"
     }
   ],
-  "buses": [],
+  "buses": [
+    {
+      "bus_id": "conduit/firefox->conduit/domain",
+      "source_room": "conduit/firefox",
+      "target_room": "conduit/domain",
+      "port_symbols": [
+        "sanitize_captured_url"
+      ],
+      "call_count": 1,
+      "has_breaker_guard": true,
+      "redline_status": "existing"
+    }
+  ],
   "external_risers": [
     {
       "riser_id": "conduit/domain=>riser:external_package:alloy",
@@ -487,9 +634,51 @@
       "kind": "network_io",
       "target_name": "urllib",
       "redline_status": "existing"
+    },
+    {
+      "riser_id": "conduit/firefox=>riser:database_io:sqlite3",
+      "room_id": "conduit/firefox",
+      "kind": "database_io",
+      "target_name": "sqlite3",
+      "redline_status": "existing"
+    },
+    {
+      "riser_id": "conduit/firefox=>riser:external_package:alloy",
+      "room_id": "conduit/firefox",
+      "kind": "external_package",
+      "target_name": "alloy",
+      "redline_status": "existing"
+    },
+    {
+      "riser_id": "conduit/firefox=>riser:external_package:augur",
+      "room_id": "conduit/firefox",
+      "kind": "external_package",
+      "target_name": "augur",
+      "redline_status": "existing"
+    },
+    {
+      "riser_id": "conduit/firefox=>riser:external_package:icontract",
+      "room_id": "conduit/firefox",
+      "kind": "external_package",
+      "target_name": "icontract",
+      "redline_status": "existing"
+    },
+    {
+      "riser_id": "conduit/firefox=>riser:external_package:jezz",
+      "room_id": "conduit/firefox",
+      "kind": "external_package",
+      "target_name": "jezz",
+      "redline_status": "existing"
+    },
+    {
+      "riser_id": "conduit/firefox=>riser:external_package:pydantic",
+      "room_id": "conduit/firefox",
+      "kind": "external_package",
+      "target_name": "pydantic",
+      "redline_status": "existing"
     }
   ],
   "invariant_pins": [],
   "redlines": [],
-  "netlist_digest": "sha256:98750dc37ac9d53662fb85d2c9b289c582cc305f15c683836926947e1d1edde7"
+  "netlist_digest": "sha256:1f0da75680466284f20a557c4499d13d6a23e87043059461d7fb9ee3c3b9425e"
 }

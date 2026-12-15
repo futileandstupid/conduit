@@ -1,0 +1,12 @@
+{
+  "permit_id": "PRM-CONDUIT-02-FIREFOX",
+  "mandate_id": "MND-CONDUIT-02-FIREFOX",
+  "head_sha": "84ff4172c8a92f012e66fd23a2cf34c7ba4bc541",
+  "red_attestation_digest": "sha256:a10cd6483ec5595b3423684b6290c72a3130d496c2a6400e5ec72cd9a1b391ba",
+  "green_test_digest": "sha256:99a3a09a9cdbf8080e9fa2f07f9d5d7b8c0afd50c20795177878b81dc3167a97",
+  "artifact_digest": "sha256:ef3170ea8df709f76567cda47c5b1a6da3affba35ac6010f4239c11f61e033d8",
+  "dossier_relpath": ".jezz/dossiers/PRM-CONDUIT-02-FIREFOX.json",
+  "contract_obligations_checked": 1,
+  "sealed_at_iso": "2026-12-15T21:23:05Z",
+  "receipt_seal": "sha256:439abc340394d4c6fe5854129295c5f53be04cb85aebf94e71c604e4b53aee75"
+}

@@ -33,6 +33,20 @@
       "contract_symbols": [
         "conduit.domain.bounds.admits_proton_posture"
       ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-02-FIREFOX",
+      "title": "Slice 2 — Firefox Read-Only Profile Snapshot and Bounded mozlz4 Session Connector",
+      "artifact_digest": "ef3170ea8df709f76567cda47c5b1a6da3affba35ac6010f4239c11f61e033d8",
+      "invariants": [
+        "INV-004 (conduit.firefox.connector.FirefoxConnector): Firefox profile ingestion resolves strictly inside an injected ContainedPath anchor, reads places.sqlite via an isolated read-only snapshot without locking live Firefox profiles, and strips sensitive URL parameters prior to Alloy CoreRecord ingestion.",
+        "INV-005 (conduit.firefox.mozlz4.decompress_mozlz4_bytes): Pure-Python mozLz40 decompression enforces LoopBudget step limits and a hard max_decompressed_bytes ceiling during decoding before allocating or parsing session JSON, exposing strictly READ_ONLY capabilities."
+      ],
+      "contract_symbols": [
+        "conduit.firefox.mozlz4.decompress_mozlz4_bytes",
+        "conduit.firefox.connector.FirefoxConnector",
+        "test_firefox_readonly_snapshot_and_mozlz4_session_ingest"
+      ]
     }
   ],
   "architectural_notes": [],
