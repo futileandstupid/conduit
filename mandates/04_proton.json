@@ -1,0 +1,49 @@
+{
+  "mandate_id": "MND-CONDUIT-04-PROTON",
+  "title": "Slice 4 — Loopback Proton Bridge IMAP/Drafts Connector with Pinned TLS and Zero SMTP",
+  "objective": "Implement 127.0.0.1 Proton Bridge IMAP ConnectorPort adapter enforcing ContainedPath-pinned Bridge TLS verification, host-only CredentialVaultUriRef resolution, RFC 5322 thread normalization into Alloy ValidatedCoreEnvelope records, and CAS-deduplicated DRAFT_ONLY IMAP APPEND into Drafts with zero smtplib or outbound SMTP code.",
+  "invariants": [
+    {
+      "invariant_id": "INV-008",
+      "statement": "Proton Bridge connections bind exclusively to literal loopback 127.0.0.1 on clamped [1024, 65535] ports with Bridge CA certificate verification and host-resolved CredentialVaultUriRef credentials.",
+      "verification_symbol": "conduit.proton.connector.ProtonBridgeConnector"
+    },
+    {
+      "invariant_id": "INV-009",
+      "statement": "The repository imports zero smtplib or SMTP submission primitives, caps Proton capabilities at DRAFT_ONLY (rank <= 1) via IMAP APPEND to Drafts, and enforces optimistic-CAS correlation-key deduplication with bounded stale in_flight lease recovery.",
+      "verification_symbol": "conduit.proton.connector.append_proton_draft_idempotent"
+    }
+  ],
+  "write_scopes": [
+    {
+      "scope_id": "scope_conduit_proton",
+      "owned_files": [
+        "src/conduit/proton/__init__.py",
+        "src/conduit/proton/connector.py"
+      ],
+      "contract_symbols": [
+        "conduit.proton.connector.ProtonBridgeConnector",
+        "conduit.proton.connector.append_proton_draft_idempotent"
+      ],
+      "depends_on": []
+    },
+    {
+      "scope_id": "scope_conduit_proton_tests",
+      "owned_files": [
+        "tests/test_proton_connector.py"
+      ],
+      "contract_symbols": [
+        "test_proton_loopback_imap_ingest_draft_append_and_zero_smtp"
+      ],
+      "depends_on": [
+        "scope_conduit_proton"
+      ]
+    }
+  ],
+  "required_dependencies": [],
+  "consultation_targets": [],
+  "out_of_scope": [
+    "Outbound SMTP mail transmission or bypassing Proton Bridge zero-access encryption."
+  ],
+  "open_ambiguities": []
+}

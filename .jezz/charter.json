@@ -1,0 +1,484 @@
+{
+  "charter_id": "CHR-CONDUIT-01",
+  "title": "Conduit Core Personal and Community Context Connectors (Firefox, Discord, Proton Bridge, and Proton Lumo)",
+  "vision": "Dual-plane Firefox profile/session, Discord REST v10, and 127.0.0.1 Proton Bridge IMAP/Drafts connectors plus Proton Lumo Desktop stdio MCP and Skill bundle integration.",
+  "reality_probe": {
+    "detected_manifests": [
+      "pyproject.toml"
+    ],
+    "detected_languages": [
+      "python"
+    ],
+    "existing_prod_modules": 5,
+    "declared_dependencies": [
+      "alloy",
+      "augur",
+      "bedrock",
+      "httpx",
+      "hypothesis",
+      "icontract",
+      "jezz",
+      "mcp",
+      "mypy",
+      "pydantic",
+      "pytest",
+      "pytest_asyncio",
+      "pytest_cov",
+      "ruff"
+    ],
+    "available_binaries": [],
+    "missing_binaries": [],
+    "verified_packages": [],
+    "missing_packages": [],
+    "evidence_digest": "sha256:9b2291b3f445b05f802c861e59d33a0e597122960982bfb682f541809741708f"
+  },
+  "detected_triggers": [
+    "constrained_domain",
+    "external_boundary",
+    "universal"
+  ],
+  "resolutions": [
+    {
+      "axis": "domain_ontology",
+      "summary": "Z3-proved Proton posture, port, timeout, rate-limit, and 64-bit Snowflake kernels, query-secret URL sanitizer, read-only Firefox places.sqlite snapshot and bounded mozLz40 decoder, Discord REST v10 Snowflake CAS watermarks, and loopback Proton Bridge IMAP APPEND.",
+      "decided_constraints": [
+        "Z3-proved Proton posture, port, timeout, rate-limit, and 64-bit Snowflake kernels, query-secret URL sanitizer, read-only Firefox places.sqlite snapshot and bounded mozLz40 decoder, Discord REST v10 Snowflake CAS watermarks, and loopback Proton Bridge IMAP APPEND."
+      ]
+    },
+    {
+      "axis": "hazard_mutation_policy",
+      "summary": "Host-only pass/keychain/op/env vault URI resolution, zero smtplib or outbound SMTP code, 127.0.0.1 pinned-TLS Proton Bridge sockets, read-only Firefox snapshots, numeric Discord Snowflake path validation, and ContainedPath CLI anchors.",
+      "decided_constraints": [
+        "Host-only pass/keychain/op/env vault URI resolution, zero smtplib or outbound SMTP code, 127.0.0.1 pinned-TLS Proton Bridge sockets, read-only Firefox snapshots, numeric Discord Snowflake path validation, and ContainedPath CLI anchors."
+      ]
+    },
+    {
+      "axis": "scope_and_exclusions",
+      "summary": "Five sequential mandate slices (domain, firefox, discord, proton, gateway) inside src/conduit/ pinned to jezz@v0.9.3, bedrock@v0.1.0, alloy@v0.1.0, and augur@v0.1.0.",
+      "decided_constraints": [
+        "Five sequential mandate slices (domain, firefox, discord, proton, gateway) inside src/conduit/ pinned to jezz@v0.9.3, bedrock@v0.1.0, alloy@v0.1.0, and augur@v0.1.0."
+      ]
+    }
+  ],
+  "hazard_policy": {
+    "mutation_posture": "read_only",
+    "allowed_uri_schemes": [
+      "pass",
+      "keychain",
+      "op",
+      "env"
+    ],
+    "requires_rollback_journal": false,
+    "rate_or_timeout_bound_sec": 30
+  },
+  "scope_exclusions": [
+    "Outbound smtplib or SMTP mail transmission and bypassing Proton Bridge zero-access encryption.",
+    "Persistent Discord Gateway WebSocket listener daemons and Firefox native-messaging browser extensions.",
+    "Stage 5 vertical research profiles and media connectors (Tidal, PocketCasts)."
+  ],
+  "mandate_queue": [
+    {
+      "mandate_id": "MND-CONDUIT-01-DOMAIN",
+      "title": "Slice 1 — Conduit Domain Kernels, URL Secret Sanitizer, and Connector Schemas",
+      "objective": "Implement Z3-proved Proton posture, loopback port, timeout, rate-limit, and 64-bit Snowflake monotonicity kernels, deterministic URL secret/userinfo/fragment sanitizer, Snowflake ID parser, and frozen Pydantic v2 connector schemas in conduit.domain.",
+      "invariants": [
+        {
+          "invariant_id": "INV-001",
+          "statement": "Proton connector capability admission accepts strictly READ_ONLY (0) and DRAFT_ONLY (1) postures and rejects GATED_WRITE (2).",
+          "verification_symbol": "conduit.domain.bounds.admits_proton_posture"
+        },
+        {
+          "invariant_id": "INV-002",
+          "statement": "Loopback ports clamp into [1024, 65535], HTTP/socket timeouts clamp into [1, 30]s, Discord Retry-After waits clamp into [0, 60000]ms, and split 64-bit Snowflakes advance strictly monotonically.",
+          "verification_symbol": "conduit.domain.bounds.clamp_bridge_port"
+        },
+        {
+          "invariant_id": "INV-003",
+          "statement": "Captured URLs strip embedded userinfo credentials, URL fragments, and sensitive authentication/session query parameters before Alloy framing or Plane B return.",
+          "verification_symbol": "conduit.domain.sanitization.sanitize_captured_url"
+        }
+      ],
+      "write_scopes": [
+        {
+          "scope_id": "scope_conduit_domain",
+          "owned_files": [
+            "pyproject.toml",
+            "src/conduit/__init__.py",
+            "src/conduit/domain/__init__.py",
+            "src/conduit/domain/bounds.py",
+            "src/conduit/domain/sanitization.py",
+            "src/conduit/domain/schemas.py"
+          ],
+          "contract_symbols": [
+            "conduit.domain.bounds.admits_proton_posture",
+            "conduit.domain.bounds.clamp_bridge_port",
+            "conduit.domain.bounds.clamp_http_timeout_sec",
+            "conduit.domain.bounds.clamp_rate_limit_wait_ms",
+            "conduit.domain.bounds.is_monotonic_snowflake_advance",
+            "conduit.domain.sanitization.sanitize_captured_url",
+            "conduit.domain.sanitization.split_discord_snowflake",
+            "conduit.domain.schemas.ProtonMailDraftSpec"
+          ],
+          "depends_on": []
+        },
+        {
+          "scope_id": "scope_conduit_domain_tests",
+          "owned_files": [
+            "tests/test_bounds.py",
+            "tests/test_domain_contracts.py"
+          ],
+          "contract_symbols": [
+            "test_admits_proton_posture_caps_at_draft_only",
+            "test_sanitize_captured_url_strips_tokens_and_userinfo"
+          ],
+          "depends_on": [
+            "scope_conduit_domain"
+          ]
+        }
+      ],
+      "required_dependencies": [],
+      "consultation_targets": [],
+      "out_of_scope": [
+        "Importing httpx, sqlite3, imaplib, smtplib, or mcp inside conduit.domain."
+      ],
+      "open_ambiguities": []
+    },
+    {
+      "mandate_id": "MND-CONDUIT-02-FIREFOX",
+      "title": "Slice 2 — Firefox Read-Only Profile Snapshot and Bounded mozlz4 Session Connector",
+      "objective": "Implement ContainedPath-anchored Firefox profile reader copying places.sqlite into an ephemeral read-only snapshot, pure-Python LoopBudget/byte-bounded mozLz40 sessionstore decoder, and FirefoxConnector (ConnectorPort) normalizing sanitized bookmarks, history, and open tabs into Alloy ValidatedCoreEnvelope records.",
+      "invariants": [
+        {
+          "invariant_id": "INV-004",
+          "statement": "Firefox profile ingestion resolves strictly inside an injected ContainedPath anchor, reads places.sqlite via an isolated read-only snapshot without locking live Firefox profiles, and strips sensitive URL parameters prior to Alloy CoreRecord ingestion.",
+          "verification_symbol": "conduit.firefox.connector.FirefoxConnector"
+        },
+        {
+          "invariant_id": "INV-005",
+          "statement": "Pure-Python mozLz40 decompression enforces LoopBudget step limits and a hard max_decompressed_bytes ceiling during decoding before allocating or parsing session JSON, exposing strictly READ_ONLY capabilities.",
+          "verification_symbol": "conduit.firefox.mozlz4.decompress_mozlz4_bytes"
+        }
+      ],
+      "write_scopes": [
+        {
+          "scope_id": "scope_conduit_firefox",
+          "owned_files": [
+            "src/conduit/firefox/__init__.py",
+            "src/conduit/firefox/connector.py",
+            "src/conduit/firefox/mozlz4.py"
+          ],
+          "contract_symbols": [
+            "conduit.firefox.mozlz4.decompress_mozlz4_bytes",
+            "conduit.firefox.connector.FirefoxConnector"
+          ],
+          "depends_on": []
+        },
+        {
+          "scope_id": "scope_conduit_firefox_tests",
+          "owned_files": [
+            "tests/test_firefox_connector.py"
+          ],
+          "contract_symbols": [
+            "test_firefox_readonly_snapshot_and_mozlz4_session_ingest"
+          ],
+          "depends_on": [
+            "scope_conduit_firefox"
+          ]
+        }
+      ],
+      "required_dependencies": [],
+      "consultation_targets": [],
+      "out_of_scope": [
+        "Mutating live Firefox profile databases or building browser WebExtensions."
+      ],
+      "open_ambiguities": []
+    },
+    {
+      "mandate_id": "MND-CONDUIT-03-DISCORD",
+      "title": "Slice 3 — Discord HTTPS REST v10 Connector, Snowflake CAS Watermarks, and Local Draft Staging",
+      "objective": "Implement Discord HTTPS REST v10 ConnectorPort adapter enforcing numeric Snowflake path validation, streamed byte-capped response reads, deterministic Retry-After budget handling, monotonic 64-bit Snowflake CAS watermarks in bedrock OperationalStatePort, local bedrock DRAFT_ONLY staging, and GATED_WRITE posting.",
+      "invariants": [
+        {
+          "invariant_id": "INV-006",
+          "statement": "Discord HTTP requests target strictly https://discord.com/api/v10 with numeric Snowflake path IDs, strict non-null JSON string extraction, streamed 512 KiB response caps with follow_redirects=False, clamped Retry-After waits, and monotonic Snowflake CAS watermarks.",
+          "verification_symbol": "conduit.discord.connector.DiscordConnector"
+        },
+        {
+          "invariant_id": "INV-007",
+          "statement": "Discord DRAFT_ONLY staging persists draft payloads exclusively inside local bedrock OperationalStatePort with zero outbound HTTP mutation, while GATED_WRITE message publication enforces correlation-key CAS deduplication.",
+          "verification_symbol": "conduit.discord.connector.stage_discord_draft_locally"
+        }
+      ],
+      "write_scopes": [
+        {
+          "scope_id": "scope_conduit_discord",
+          "owned_files": [
+            "src/conduit/discord/__init__.py",
+            "src/conduit/discord/connector.py"
+          ],
+          "contract_symbols": [
+            "conduit.discord.connector.DiscordConnector",
+            "conduit.discord.connector.stage_discord_draft_locally"
+          ],
+          "depends_on": []
+        },
+        {
+          "scope_id": "scope_conduit_discord_tests",
+          "owned_files": [
+            "tests/test_discord_connector.py"
+          ],
+          "contract_symbols": [
+            "test_discord_snowflake_watermark_staging_and_rate_limit"
+          ],
+          "depends_on": [
+            "scope_conduit_discord"
+          ]
+        }
+      ],
+      "required_dependencies": [],
+      "consultation_targets": [],
+      "out_of_scope": [
+        "Persistent Discord Gateway WebSocket listener daemons."
+      ],
+      "open_ambiguities": []
+    },
+    {
+      "mandate_id": "MND-CONDUIT-04-PROTON",
+      "title": "Slice 4 — Loopback Proton Bridge IMAP/Drafts Connector with Pinned TLS and Zero SMTP",
+      "objective": "Implement 127.0.0.1 Proton Bridge IMAP ConnectorPort adapter enforcing ContainedPath-pinned Bridge TLS verification, host-only CredentialVaultUriRef resolution, RFC 5322 thread normalization into Alloy ValidatedCoreEnvelope records, and CAS-deduplicated DRAFT_ONLY IMAP APPEND into Drafts with zero smtplib or outbound SMTP code.",
+      "invariants": [
+        {
+          "invariant_id": "INV-008",
+          "statement": "Proton Bridge connections bind exclusively to literal loopback 127.0.0.1 on clamped [1024, 65535] ports with Bridge CA certificate verification and host-resolved CredentialVaultUriRef credentials.",
+          "verification_symbol": "conduit.proton.connector.ProtonBridgeConnector"
+        },
+        {
+          "invariant_id": "INV-009",
+          "statement": "The repository imports zero smtplib or SMTP submission primitives, caps Proton capabilities at DRAFT_ONLY (rank <= 1) via IMAP APPEND to Drafts, and enforces optimistic-CAS correlation-key deduplication with bounded stale in_flight lease recovery.",
+          "verification_symbol": "conduit.proton.connector.append_proton_draft_idempotent"
+        }
+      ],
+      "write_scopes": [
+        {
+          "scope_id": "scope_conduit_proton",
+          "owned_files": [
+            "src/conduit/proton/__init__.py",
+            "src/conduit/proton/connector.py"
+          ],
+          "contract_symbols": [
+            "conduit.proton.connector.ProtonBridgeConnector",
+            "conduit.proton.connector.append_proton_draft_idempotent"
+          ],
+          "depends_on": []
+        },
+        {
+          "scope_id": "scope_conduit_proton_tests",
+          "owned_files": [
+            "tests/test_proton_connector.py"
+          ],
+          "contract_symbols": [
+            "test_proton_loopback_imap_ingest_draft_append_and_zero_smtp"
+          ],
+          "depends_on": [
+            "scope_conduit_proton"
+          ]
+        }
+      ],
+      "required_dependencies": [],
+      "consultation_targets": [],
+      "out_of_scope": [
+        "Outbound SMTP mail transmission or bypassing Proton Bridge zero-access encryption."
+      ],
+      "open_ambiguities": []
+    },
+    {
+      "mandate_id": "MND-CONDUIT-05-GATEWAY",
+      "title": "Slice 5 — Conduit CLI, Stdio MCP Hub, Proton Lumo Desktop Bundle Exporter, and Transactional Sealer",
+      "objective": "Expose stream-injected conduit CLI (ingest, draft-mail, mcp, lumo-bundle, seal), workspace-contained stdio MCP server with truthful ToolAnnotations, dry-run/apply Proton Lumo Desktop MCP + Skill bundle exporter uniting augur and conduit, and transactional two-file blueprint.json and dossier.json sealer.",
+      "invariants": [
+        {
+          "invariant_id": "INV-010",
+          "statement": "All CLI anchors (--output-dir, --bundle-dir, mcp --root) resolve within workspace_root via ContainedPath, draft-mail and lumo-bundle default to dry-run unless --apply is passed, MCP tools set read_only_hint=True exclusively on zero-write handlers while pruning GATED_WRITE, and workspace sealing rolls back both blueprint.json and dossier.json on failure.",
+          "verification_symbol": "conduit.gateway.cli.run_conduit_cli"
+        }
+      ],
+      "write_scopes": [
+        {
+          "scope_id": "scope_conduit_gateway",
+          "owned_files": [
+            "src/conduit/gateway/__init__.py",
+            "src/conduit/gateway/cli.py",
+            "src/conduit/gateway/lumo_bundle.py",
+            "src/conduit/gateway/mcp_server.py",
+            "src/conduit/gateway/sealer.py"
+          ],
+          "contract_symbols": [
+            "conduit.gateway.cli.run_conduit_cli",
+            "conduit.gateway.mcp_server.build_conduit_mcp_server",
+            "conduit.gateway.lumo_bundle.export_lumo_integration_bundle",
+            "conduit.gateway.sealer.seal_conduit_workspace"
+          ],
+          "depends_on": []
+        },
+        {
+          "scope_id": "scope_conduit_gateway_tests",
+          "owned_files": [
+            "tests/test_gateway_cli_mcp_and_lumo.py"
+          ],
+          "contract_symbols": [
+            "test_conduit_cli_dry_run_mcp_annotations_and_lumo_bundle"
+          ],
+          "depends_on": [
+            "scope_conduit_gateway"
+          ]
+        }
+      ],
+      "required_dependencies": [],
+      "consultation_targets": [],
+      "out_of_scope": [
+        "Surfacing GATED_WRITE Discord posting tools over default Proton Lumo or Antigravity stdio MCP."
+      ],
+      "open_ambiguities": []
+    }
+  ],
+  "mandate_dependencies": [],
+  "lot_line_assessments": [
+    {
+      "mandate_id": "MND-CONDUIT-01-DOMAIN",
+      "disposition": "workspace_compartment",
+      "existing_prod_modules": 5,
+      "projected_package_modules": 5,
+      "max_package_modules": 100,
+      "exceeds_package_ceiling": false,
+      "projected_compartment_modules": 4,
+      "max_compartment_modules": 35,
+      "exceeds_compartment_ceiling": false,
+      "inbound_core_importers": 0,
+      "is_zero_fan_in_satellite": true,
+      "public_api_sufficient": true,
+      "net_new_runtime_deps": [],
+      "baseline_triggers": [
+        "constrained_domain",
+        "external_boundary",
+        "universal"
+      ],
+      "mandate_triggers": [
+        "constrained_domain",
+        "external_boundary",
+        "sensitive_context",
+        "universal",
+        "verification_suite"
+      ],
+      "escalated_triggers": [
+        "sensitive_context"
+      ],
+      "rationale": "Zero-fan-in consumer capability introduces CRP dependency/trigger shear (deps=[], triggers=['sensitive_context']); isolate in a dedicated workspace compartment or member wheel."
+    },
+    {
+      "mandate_id": "MND-CONDUIT-02-FIREFOX",
+      "disposition": "in_package",
+      "existing_prod_modules": 5,
+      "projected_package_modules": 8,
+      "max_package_modules": 100,
+      "exceeds_package_ceiling": false,
+      "projected_compartment_modules": 3,
+      "max_compartment_modules": 35,
+      "exceeds_compartment_ceiling": false,
+      "inbound_core_importers": 0,
+      "is_zero_fan_in_satellite": true,
+      "public_api_sufficient": true,
+      "net_new_runtime_deps": [],
+      "baseline_triggers": [
+        "constrained_domain",
+        "external_boundary",
+        "universal"
+      ],
+      "mandate_triggers": [
+        "universal",
+        "verification_suite"
+      ],
+      "escalated_triggers": [],
+      "rationale": "Mandate fits within JBC-COG-006 floorplate ceilings without uncontained satellite shear."
+    },
+    {
+      "mandate_id": "MND-CONDUIT-03-DISCORD",
+      "disposition": "in_package",
+      "existing_prod_modules": 5,
+      "projected_package_modules": 7,
+      "max_package_modules": 100,
+      "exceeds_package_ceiling": false,
+      "projected_compartment_modules": 2,
+      "max_compartment_modules": 35,
+      "exceeds_compartment_ceiling": false,
+      "inbound_core_importers": 0,
+      "is_zero_fan_in_satellite": true,
+      "public_api_sufficient": true,
+      "net_new_runtime_deps": [],
+      "baseline_triggers": [
+        "constrained_domain",
+        "external_boundary",
+        "universal"
+      ],
+      "mandate_triggers": [
+        "external_boundary",
+        "universal",
+        "verification_suite"
+      ],
+      "escalated_triggers": [],
+      "rationale": "Mandate fits within JBC-COG-006 floorplate ceilings without uncontained satellite shear."
+    },
+    {
+      "mandate_id": "MND-CONDUIT-04-PROTON",
+      "disposition": "in_package",
+      "existing_prod_modules": 5,
+      "projected_package_modules": 7,
+      "max_package_modules": 100,
+      "exceeds_package_ceiling": false,
+      "projected_compartment_modules": 2,
+      "max_compartment_modules": 35,
+      "exceeds_compartment_ceiling": false,
+      "inbound_core_importers": 0,
+      "is_zero_fan_in_satellite": true,
+      "public_api_sufficient": true,
+      "net_new_runtime_deps": [],
+      "baseline_triggers": [
+        "constrained_domain",
+        "external_boundary",
+        "universal"
+      ],
+      "mandate_triggers": [
+        "universal",
+        "verification_suite"
+      ],
+      "escalated_triggers": [],
+      "rationale": "Mandate fits within JBC-COG-006 floorplate ceilings without uncontained satellite shear."
+    },
+    {
+      "mandate_id": "MND-CONDUIT-05-GATEWAY",
+      "disposition": "in_package",
+      "existing_prod_modules": 5,
+      "projected_package_modules": 10,
+      "max_package_modules": 100,
+      "exceeds_package_ceiling": false,
+      "projected_compartment_modules": 5,
+      "max_compartment_modules": 35,
+      "exceeds_compartment_ceiling": false,
+      "inbound_core_importers": 0,
+      "is_zero_fan_in_satellite": true,
+      "public_api_sufficient": true,
+      "net_new_runtime_deps": [],
+      "baseline_triggers": [
+        "constrained_domain",
+        "external_boundary",
+        "universal"
+      ],
+      "mandate_triggers": [
+        "universal",
+        "verification_suite"
+      ],
+      "escalated_triggers": [],
+      "rationale": "Mandate fits within JBC-COG-006 floorplate ceilings without uncontained satellite shear."
+    }
+  ],
+  "charter_seal": "sha256:09d855a1de5f14d7c3e42d0c581ae35ee441653dd03b02253e1c8c07ca69b934"
+}

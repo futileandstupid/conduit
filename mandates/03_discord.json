@@ -1,0 +1,49 @@
+{
+  "mandate_id": "MND-CONDUIT-03-DISCORD",
+  "title": "Slice 3 — Discord HTTPS REST v10 Connector, Snowflake CAS Watermarks, and Local Draft Staging",
+  "objective": "Implement Discord HTTPS REST v10 ConnectorPort adapter enforcing numeric Snowflake path validation, streamed byte-capped response reads, deterministic Retry-After budget handling, monotonic 64-bit Snowflake CAS watermarks in bedrock OperationalStatePort, local bedrock DRAFT_ONLY staging, and GATED_WRITE posting.",
+  "invariants": [
+    {
+      "invariant_id": "INV-006",
+      "statement": "Discord HTTP requests target strictly https://discord.com/api/v10 with numeric Snowflake path IDs, strict non-null JSON string extraction, streamed 512 KiB response caps with follow_redirects=False, clamped Retry-After waits, and monotonic Snowflake CAS watermarks.",
+      "verification_symbol": "conduit.discord.connector.DiscordConnector"
+    },
+    {
+      "invariant_id": "INV-007",
+      "statement": "Discord DRAFT_ONLY staging persists draft payloads exclusively inside local bedrock OperationalStatePort with zero outbound HTTP mutation, while GATED_WRITE message publication enforces correlation-key CAS deduplication.",
+      "verification_symbol": "conduit.discord.connector.stage_discord_draft_locally"
+    }
+  ],
+  "write_scopes": [
+    {
+      "scope_id": "scope_conduit_discord",
+      "owned_files": [
+        "src/conduit/discord/__init__.py",
+        "src/conduit/discord/connector.py"
+      ],
+      "contract_symbols": [
+        "conduit.discord.connector.DiscordConnector",
+        "conduit.discord.connector.stage_discord_draft_locally"
+      ],
+      "depends_on": []
+    },
+    {
+      "scope_id": "scope_conduit_discord_tests",
+      "owned_files": [
+        "tests/test_discord_connector.py"
+      ],
+      "contract_symbols": [
+        "test_discord_snowflake_watermark_staging_and_rate_limit"
+      ],
+      "depends_on": [
+        "scope_conduit_discord"
+      ]
+    }
+  ],
+  "required_dependencies": [],
+  "consultation_targets": [],
+  "out_of_scope": [
+    "Persistent Discord Gateway WebSocket listener daemons."
+  ],
+  "open_ambiguities": []
+}

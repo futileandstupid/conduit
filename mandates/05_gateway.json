@@ -1,0 +1,49 @@
+{
+  "mandate_id": "MND-CONDUIT-05-GATEWAY",
+  "title": "Slice 5 — Conduit CLI, Stdio MCP Hub, Proton Lumo Desktop Bundle Exporter, and Transactional Sealer",
+  "objective": "Expose stream-injected conduit CLI (ingest, draft-mail, mcp, lumo-bundle, seal), workspace-contained stdio MCP server with truthful ToolAnnotations, dry-run/apply Proton Lumo Desktop MCP + Skill bundle exporter uniting augur and conduit, and transactional two-file blueprint.json and dossier.json sealer.",
+  "invariants": [
+    {
+      "invariant_id": "INV-010",
+      "statement": "All CLI anchors (--output-dir, --bundle-dir, mcp --root) resolve within workspace_root via ContainedPath, draft-mail and lumo-bundle default to dry-run unless --apply is passed, MCP tools set read_only_hint=True exclusively on zero-write handlers while pruning GATED_WRITE, and workspace sealing rolls back both blueprint.json and dossier.json on failure.",
+      "verification_symbol": "conduit.gateway.cli.run_conduit_cli"
+    }
+  ],
+  "write_scopes": [
+    {
+      "scope_id": "scope_conduit_gateway",
+      "owned_files": [
+        "src/conduit/gateway/__init__.py",
+        "src/conduit/gateway/cli.py",
+        "src/conduit/gateway/mcp_server.py",
+        "src/conduit/gateway/lumo_bundle.py",
+        "src/conduit/gateway/sealer.py"
+      ],
+      "contract_symbols": [
+        "conduit.gateway.cli.run_conduit_cli",
+        "conduit.gateway.mcp_server.build_conduit_mcp_server",
+        "conduit.gateway.lumo_bundle.export_lumo_integration_bundle",
+        "conduit.gateway.sealer.seal_conduit_workspace"
+      ],
+      "depends_on": []
+    },
+    {
+      "scope_id": "scope_conduit_gateway_tests",
+      "owned_files": [
+        "tests/test_gateway_cli_mcp_and_lumo.py"
+      ],
+      "contract_symbols": [
+        "test_conduit_cli_dry_run_mcp_annotations_and_lumo_bundle"
+      ],
+      "depends_on": [
+        "scope_conduit_gateway"
+      ]
+    }
+  ],
+  "required_dependencies": [],
+  "consultation_targets": [],
+  "out_of_scope": [
+    "Surfacing GATED_WRITE Discord posting tools over default Proton Lumo or Antigravity stdio MCP."
+  ],
+  "open_ambiguities": []
+}

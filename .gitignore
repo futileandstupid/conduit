@@ -5,6 +5,10 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .hypothesis/
+.coverage
+.idea/
+.conduit/
+skills/
 dist/
 *.egg-info/
 blueprint.html

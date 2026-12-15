@@ -1,0 +1,66 @@
+{
+  "mandate_id": "MND-CONDUIT-01-DOMAIN",
+  "title": "Slice 1 — Conduit Domain Kernels, URL Secret Sanitizer, and Connector Schemas",
+  "objective": "Implement Z3-proved Proton posture, loopback port, timeout, rate-limit, and 64-bit Snowflake monotonicity kernels, deterministic URL secret/userinfo/fragment sanitizer, Snowflake ID parser, and frozen Pydantic v2 connector schemas in conduit.domain.",
+  "invariants": [
+    {
+      "invariant_id": "INV-001",
+      "statement": "Proton connector capability admission accepts strictly READ_ONLY (0) and DRAFT_ONLY (1) postures and rejects GATED_WRITE (2).",
+      "verification_symbol": "conduit.domain.bounds.admits_proton_posture"
+    },
+    {
+      "invariant_id": "INV-002",
+      "statement": "Loopback ports clamp into [1024, 65535], HTTP/socket timeouts clamp into [1, 30]s, Discord Retry-After waits clamp into [0, 60000]ms, and split 64-bit Snowflakes advance strictly monotonically.",
+      "verification_symbol": "conduit.domain.bounds.clamp_bridge_port"
+    },
+    {
+      "invariant_id": "INV-003",
+      "statement": "Captured URLs strip embedded userinfo credentials, URL fragments, and sensitive authentication/session query parameters before Alloy framing or Plane B return.",
+      "verification_symbol": "conduit.domain.sanitization.sanitize_captured_url"
+    }
+  ],
+  "write_scopes": [
+    {
+      "scope_id": "scope_conduit_domain",
+      "owned_files": [
+        "pyproject.toml",
+        "src/conduit/__init__.py",
+        "src/conduit/domain/__init__.py",
+        "src/conduit/domain/bounds.py",
+        "src/conduit/domain/sanitization.py",
+        "src/conduit/domain/schemas.py"
+      ],
+      "contract_symbols": [
+        "conduit.domain.bounds.admits_proton_posture",
+        "conduit.domain.bounds.clamp_bridge_port",
+        "conduit.domain.bounds.clamp_http_timeout_sec",
+        "conduit.domain.bounds.clamp_rate_limit_wait_ms",
+        "conduit.domain.bounds.is_monotonic_snowflake_advance",
+        "conduit.domain.sanitization.sanitize_captured_url",
+        "conduit.domain.sanitization.split_discord_snowflake",
+        "conduit.domain.schemas.ProtonMailDraftSpec"
+      ],
+      "depends_on": []
+    },
+    {
+      "scope_id": "scope_conduit_domain_tests",
+      "owned_files": [
+        "tests/test_bounds.py",
+        "tests/test_domain_contracts.py"
+      ],
+      "contract_symbols": [
+        "test_admits_proton_posture_caps_at_draft_only",
+        "test_sanitize_captured_url_strips_tokens_and_userinfo"
+      ],
+      "depends_on": [
+        "scope_conduit_domain"
+      ]
+    }
+  ],
+  "required_dependencies": [],
+  "consultation_targets": [],
+  "out_of_scope": [
+    "Importing httpx, sqlite3, imaplib, smtplib, or mcp inside conduit.domain."
+  ],
+  "open_ambiguities": []
+}

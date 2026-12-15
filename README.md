@@ -1,38 +1,11 @@
-# `jezz-template-python` — JBC Edition 1.3 Starter
+# `conduit` — Core Personal & Community Context Connectors
 
-Turnkey **Python 3.14+** starter repository governed by the **Jezz Software Building Code (`JBC` Edition 1.3)** and **Permit-and-Contract Engineering (`PCE`)**.
+`futileandstupid/conduit` implements **Stage 4** Dual-Plane capability connectors (`augur.domain.ConnectorPort`) governed by **Jezz Software Building Code (`JBC` Edition 1.3)** and **Permit-and-Contract Engineering (`PCE`)**, pinned downward to `jezz@v0.9.3`, `bedrock@v0.1.0`, `alloy@v0.1.0`, and `augur@v0.1.0`.
 
-## Architectural Layout (`domain` + `gateway`)
+## Architecture (`src/conduit/`)
 
-- **`src/ledger_starter/domain/`** — Pure conserved settlement fee calculus with closed Pydantic models (`extra="forbid"`, `frozen=True`, `strict=True`, `allow_inf_nan=False`), `@validate_call` runtime circuit breakers, and Z3-discharged `@icontract` preconditions/postconditions.
-- **`src/ledger_starter/gateway/`** — Untrusted JSON wire ingress adapter routing exclusively through `ledger_starter.domain`'s perimeter barrel exports.
-- **`blueprint.json`** — Sealed architectural netlist (`BlueprintGraph`) enforced against `SHORT_CIRCUIT` and `ENCAPSULATION_BREACH` defects via Layout-vs-Schematic (`LVS`).
-- **`tests/test_settlement.py`** — Universally quantified `Hypothesis` conservation property suite and schema rejection falsifiers.
-
-## Quickstart
-
-Scaffold locally via `jezz` or click **Use this template** on GitHub:
-
-```bash
-uvx --from git+https://github.com/futileandstupid/jezz@v0.9.3 jezz init my-service --scaffold python
-cd my-service
-uv sync --all-groups
-```
-
-## Verification Gates
-
-```bash
-# 1. Native static & property-based gates
-uv run ruff check .
-uv run mypy .
-uv run pytest
-
-# 2. Statutory JBC Edition 1.3 inspection (30 static provisions)
-uvx --from git+https://github.com/futileandstupid/jezz@v0.9.3 jezz inspect .
-
-# 3. Deductive Z3 SMT contract proof discharge
-uvx --from git+https://github.com/futileandstupid/jezz@v0.9.3 jezz prove . --require-deductive
-
-# 4. Layout-vs-Schematic (LVS) architectural verification & interactive CAD Sheet A-1 / E-1
-uvx --from git+https://github.com/futileandstupid/jezz@v0.9.3 jezz blueprint . --verify-target blueprint.json --write-html blueprint.html
-```
+- **`conduit/domain`** — Z3-proved posture, port, timeout, rate-limit, and Snowflake monotonicity kernels (`admits_proton_posture`, `clamp_bridge_port`, `clamp_http_timeout_sec`, `clamp_rate_limit_wait_ms`, `is_monotonic_snowflake_advance`), query/fragment secret URL sanitizer (`sanitize_captured_url`), and frozen Pydantic v2 connector schemas.
+- **`conduit/firefox`** — Read-only Firefox profile snapshot reader (`places.sqlite` bookmarks + history) and bounded pure-Python `mozLz40\0` sessionstore decoder (`recovery.jsonlz4` open tabs & window groups) enforcing zero live profile write locks and URL query-secret stripping.
+- **`conduit/discord`** — Discord HTTPS REST API v10 connector enforcing strict numeric Snowflake path validation (`^[0-9]{15,22}$`), deterministic `X-RateLimit-*` / `Retry-After` waits, monotonic Snowflake CAS watermarks in `bedrock` `OperationalStatePort`, local `bedrock` `DRAFT_ONLY` staging, and `GATED_WRITE` message/thread publication.
+- **`conduit/proton`** — Loopback-only (`127.0.0.1`) Proton Bridge IMAP connector with pinned Bridge TLS certificate verification, RFC 5322 -> `alloy` `ValidatedCoreEnvelope` ingestion, and CAS-deduplicated `DRAFT_ONLY` IMAP `APPEND` into `"Drafts"` (`0` `smtplib` or outbound SMTP code across the repository).
+- **`conduit/gateway`** — Stream-injected `conduit` CLI (`ingest`, `draft-mail [--apply]`, `mcp`, `lumo-bundle [--apply]`, `seal`), stdio MCP hub with truthful `ToolAnnotations`, Proton Lumo Desktop MCP + Skill bundle exporter, and transactional `blueprint.json` + `dossier.json` sealer.

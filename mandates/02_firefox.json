@@ -1,0 +1,50 @@
+{
+  "mandate_id": "MND-CONDUIT-02-FIREFOX",
+  "title": "Slice 2 — Firefox Read-Only Profile Snapshot and Bounded mozlz4 Session Connector",
+  "objective": "Implement ContainedPath-anchored Firefox profile reader copying places.sqlite into an ephemeral read-only snapshot, pure-Python LoopBudget/byte-bounded mozLz40 sessionstore decoder, and FirefoxConnector (ConnectorPort) normalizing sanitized bookmarks, history, and open tabs into Alloy ValidatedCoreEnvelope records.",
+  "invariants": [
+    {
+      "invariant_id": "INV-004",
+      "statement": "Firefox profile ingestion resolves strictly inside an injected ContainedPath anchor, reads places.sqlite via an isolated read-only snapshot without locking live Firefox profiles, and strips sensitive URL parameters prior to Alloy CoreRecord ingestion.",
+      "verification_symbol": "conduit.firefox.connector.FirefoxConnector"
+    },
+    {
+      "invariant_id": "INV-005",
+      "statement": "Pure-Python mozLz40 decompression enforces LoopBudget step limits and a hard max_decompressed_bytes ceiling during decoding before allocating or parsing session JSON, exposing strictly READ_ONLY capabilities.",
+      "verification_symbol": "conduit.firefox.mozlz4.decompress_mozlz4_bytes"
+    }
+  ],
+  "write_scopes": [
+    {
+      "scope_id": "scope_conduit_firefox",
+      "owned_files": [
+        "src/conduit/firefox/__init__.py",
+        "src/conduit/firefox/mozlz4.py",
+        "src/conduit/firefox/connector.py"
+      ],
+      "contract_symbols": [
+        "conduit.firefox.mozlz4.decompress_mozlz4_bytes",
+        "conduit.firefox.connector.FirefoxConnector"
+      ],
+      "depends_on": []
+    },
+    {
+      "scope_id": "scope_conduit_firefox_tests",
+      "owned_files": [
+        "tests/test_firefox_connector.py"
+      ],
+      "contract_symbols": [
+        "test_firefox_readonly_snapshot_and_mozlz4_session_ingest"
+      ],
+      "depends_on": [
+        "scope_conduit_firefox"
+      ]
+    }
+  ],
+  "required_dependencies": [],
+  "consultation_targets": [],
+  "out_of_scope": [
+    "Mutating live Firefox profile databases or building browser WebExtensions."
+  ],
+  "open_ambiguities": []
+}
