@@ -23,6 +23,7 @@
     {
       "scope_id": "scope_conduit_domain",
       "owned_files": [
+        "pyproject.toml",
         "src/conduit/__init__.py",
         "src/conduit/domain/__init__.py",
         "src/conduit/domain/bounds.py",

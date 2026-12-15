@@ -1,0 +1,12 @@
+{
+  "permit_id": "PRM-CONDUIT-01-MANIFEST",
+  "mandate_id": "MND-CONDUIT-01-MANIFEST",
+  "head_sha": "da2eed0a033c23b90b276f41297639dc36f7643a",
+  "red_attestation_digest": "",
+  "green_test_digest": "sha256:d1cba4bfa68b6b1ad6969f0e8d6b9cb5c0eda32038ad62c7c6e546ea3035f684",
+  "artifact_digest": "sha256:47c3e61b21f4bf907fc5a21b58aeb743626058d4d52cd062f51ea7bee7cdfa9c",
+  "dossier_relpath": ".jezz/dossiers/PRM-CONDUIT-01-MANIFEST.json",
+  "contract_obligations_checked": 14,
+  "sealed_at_iso": "2026-12-15T20:52:40Z",
+  "receipt_seal": "sha256:09c3d6a5a44c2ec30845e307bf2da3f086a1d64d7725c9c6c874b23998997cc9"
+}

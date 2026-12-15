@@ -22,10 +22,10 @@
       "member_id": ".",
       "language": "python",
       "wall_rating": "compartment_wall",
-      "module_count": 2,
+      "module_count": 4,
       "max_modules": 35,
-      "public_symbol_count": 5,
-      "breaker_count": 5,
+      "public_symbol_count": 15,
+      "breaker_count": 15,
       "topological_rank": 0,
       "redline_status": "existing"
     }
@@ -56,9 +56,25 @@
       "redline_status": "existing"
     },
     {
+      "pin_id": "conduit/domain::in:BoundedDiscordBodyBytes",
+      "room_id": "conduit/domain",
+      "symbol_name": "BoundedDiscordBodyBytes",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
       "pin_id": "conduit/domain::in:BoundedHttpTimeoutSec",
       "room_id": "conduit/domain",
       "symbol_name": "BoundedHttpTimeoutSec",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:BoundedMozLz4Bytes",
+      "room_id": "conduit/domain",
+      "symbol_name": "BoundedMozLz4Bytes",
       "direction": "inbound_port",
       "has_circuit_breaker": true,
       "redline_status": "existing"
@@ -80,9 +96,73 @@
       "redline_status": "existing"
     },
     {
+      "pin_id": "conduit/domain::in:DEFAULT_INGEST_TIMESTAMP",
+      "room_id": "conduit/domain",
+      "symbol_name": "DEFAULT_INGEST_TIMESTAMP",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:DISCORD_API_V10_BASE_URL",
+      "room_id": "conduit/domain",
+      "symbol_name": "DISCORD_API_V10_BASE_URL",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:DiscordConnectorConfig",
+      "room_id": "conduit/domain",
+      "symbol_name": "DiscordConnectorConfig",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:DiscordMessagePostReceipt",
+      "room_id": "conduit/domain",
+      "symbol_name": "DiscordMessagePostReceipt",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:DiscordMessageText",
+      "room_id": "conduit/domain",
+      "symbol_name": "DiscordMessageText",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
       "pin_id": "conduit/domain::in:DiscordOffsetMs",
       "room_id": "conduit/domain",
       "symbol_name": "DiscordOffsetMs",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:DiscordStagedDraft",
+      "room_id": "conduit/domain",
+      "symbol_name": "DiscordStagedDraft",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:EmailAddressStr",
+      "room_id": "conduit/domain",
+      "symbol_name": "EmailAddressStr",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:FirefoxConnectorConfig",
+      "room_id": "conduit/domain",
+      "symbol_name": "FirefoxConnectorConfig",
       "direction": "inbound_port",
       "has_circuit_breaker": true,
       "redline_status": "existing"
@@ -99,6 +179,14 @@
       "pin_id": "conduit/domain::in:MAX_DISCORD_OFFSET_MS",
       "room_id": "conduit/domain",
       "symbol_name": "MAX_DISCORD_OFFSET_MS",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:MAX_DISCORD_SNOWFLAKE_UINT64",
+      "room_id": "conduit/domain",
+      "symbol_name": "MAX_DISCORD_SNOWFLAKE_UINT64",
       "direction": "inbound_port",
       "has_circuit_breaker": true,
       "redline_status": "existing"
@@ -139,6 +227,54 @@
       "pin_id": "conduit/domain::in:MIN_HTTP_TIMEOUT_SEC",
       "room_id": "conduit/domain",
       "symbol_name": "MIN_HTTP_TIMEOUT_SEC",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:PROTON_BRIDGE_LOOPBACK_HOST",
+      "room_id": "conduit/domain",
+      "symbol_name": "PROTON_BRIDGE_LOOPBACK_HOST",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:ProtonBridgeConfig",
+      "room_id": "conduit/domain",
+      "symbol_name": "ProtonBridgeConfig",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:ProtonDraftAppendReceipt",
+      "room_id": "conduit/domain",
+      "symbol_name": "ProtonDraftAppendReceipt",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:ProtonMailDraftSpec",
+      "room_id": "conduit/domain",
+      "symbol_name": "ProtonMailDraftSpec",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:SanitizedUrlStr",
+      "room_id": "conduit/domain",
+      "symbol_name": "SanitizedUrlStr",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:SnowflakeIdStr",
+      "room_id": "conduit/domain",
+      "symbol_name": "SnowflakeIdStr",
       "direction": "inbound_port",
       "has_circuit_breaker": true,
       "redline_status": "existing"
@@ -190,9 +326,75 @@
       "direction": "inbound_port",
       "has_circuit_breaker": true,
       "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:sanitize_captured_url",
+      "room_id": "conduit/domain",
+      "symbol_name": "sanitize_captured_url",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:split_discord_snowflake",
+      "room_id": "conduit/domain",
+      "symbol_name": "split_discord_snowflake",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/domain::in:validate_snowflake_id",
+      "room_id": "conduit/domain",
+      "symbol_name": "validate_snowflake_id",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
     }
   ],
   "circuit_breakers": [
+    {
+      "breaker_id": "conduit/domain::cb:DiscordConnectorConfig",
+      "room_id": "conduit/domain",
+      "symbol_name": "DiscordConnectorConfig",
+      "guard_kind": "strict_schema"
+    },
+    {
+      "breaker_id": "conduit/domain::cb:DiscordMessagePostReceipt",
+      "room_id": "conduit/domain",
+      "symbol_name": "DiscordMessagePostReceipt",
+      "guard_kind": "strict_schema"
+    },
+    {
+      "breaker_id": "conduit/domain::cb:DiscordStagedDraft",
+      "room_id": "conduit/domain",
+      "symbol_name": "DiscordStagedDraft",
+      "guard_kind": "strict_schema"
+    },
+    {
+      "breaker_id": "conduit/domain::cb:FirefoxConnectorConfig",
+      "room_id": "conduit/domain",
+      "symbol_name": "FirefoxConnectorConfig",
+      "guard_kind": "strict_schema"
+    },
+    {
+      "breaker_id": "conduit/domain::cb:ProtonBridgeConfig",
+      "room_id": "conduit/domain",
+      "symbol_name": "ProtonBridgeConfig",
+      "guard_kind": "strict_schema"
+    },
+    {
+      "breaker_id": "conduit/domain::cb:ProtonDraftAppendReceipt",
+      "room_id": "conduit/domain",
+      "symbol_name": "ProtonDraftAppendReceipt",
+      "guard_kind": "strict_schema"
+    },
+    {
+      "breaker_id": "conduit/domain::cb:ProtonMailDraftSpec",
+      "room_id": "conduit/domain",
+      "symbol_name": "ProtonMailDraftSpec",
+      "guard_kind": "strict_schema"
+    },
     {
       "breaker_id": "conduit/domain::cb:admits_proton_posture",
       "room_id": "conduit/domain",
@@ -222,10 +424,42 @@
       "room_id": "conduit/domain",
       "symbol_name": "is_monotonic_snowflake_advance",
       "guard_kind": "jezz_callable"
+    },
+    {
+      "breaker_id": "conduit/domain::cb:sanitize_captured_url",
+      "room_id": "conduit/domain",
+      "symbol_name": "sanitize_captured_url",
+      "guard_kind": "jezz_callable"
+    },
+    {
+      "breaker_id": "conduit/domain::cb:split_discord_snowflake",
+      "room_id": "conduit/domain",
+      "symbol_name": "split_discord_snowflake",
+      "guard_kind": "jezz_callable"
+    },
+    {
+      "breaker_id": "conduit/domain::cb:validate_snowflake_id",
+      "room_id": "conduit/domain",
+      "symbol_name": "validate_snowflake_id",
+      "guard_kind": "jezz_callable"
     }
   ],
   "buses": [],
   "external_risers": [
+    {
+      "riser_id": "conduit/domain=>riser:external_package:alloy",
+      "room_id": "conduit/domain",
+      "kind": "external_package",
+      "target_name": "alloy",
+      "redline_status": "existing"
+    },
+    {
+      "riser_id": "conduit/domain=>riser:external_package:bedrock",
+      "room_id": "conduit/domain",
+      "kind": "external_package",
+      "target_name": "bedrock",
+      "redline_status": "existing"
+    },
     {
       "riser_id": "conduit/domain=>riser:external_package:icontract",
       "room_id": "conduit/domain",
@@ -246,9 +480,16 @@
       "kind": "external_package",
       "target_name": "pydantic",
       "redline_status": "existing"
+    },
+    {
+      "riser_id": "conduit/domain=>riser:network_io:urllib",
+      "room_id": "conduit/domain",
+      "kind": "network_io",
+      "target_name": "urllib",
+      "redline_status": "existing"
     }
   ],
   "invariant_pins": [],
   "redlines": [],
-  "netlist_digest": "sha256:be3202a427c68eb4a10f08f7c339aa3eedc724982f1c8afa44c58ed4a598b453"
+  "netlist_digest": "sha256:98750dc37ac9d53662fb85d2c9b289c582cc305f15c683836926947e1d1edde7"
 }

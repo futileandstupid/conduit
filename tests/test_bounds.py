@@ -42,9 +42,12 @@ def test_clamp_rate_limit_wait_ms_bounds(wait_ms: int) -> None:
     assert 0 <= clamped <= 60_000
 
 
+_MAX_RAW_SNOWFLAKE = (MAX_DISCORD_OFFSET_MS << 22) | MAX_SNOWFLAKE_LOW22
+
+
 @given(
-    prev_raw=st.integers(min_value=0, max_value=(MAX_DISCORD_OFFSET_MS << 22) | MAX_SNOWFLAKE_LOW22),
-    next_raw=st.integers(min_value=0, max_value=(MAX_DISCORD_OFFSET_MS << 22) | MAX_SNOWFLAKE_LOW22),
+    prev_raw=st.integers(min_value=0, max_value=_MAX_RAW_SNOWFLAKE),
+    next_raw=st.integers(min_value=0, max_value=_MAX_RAW_SNOWFLAKE),
 )
 def test_is_monotonic_snowflake_advance_matches_full_64bit_order(
     prev_raw: int,

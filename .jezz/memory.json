@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "sealed_mandates": [
+    {
+      "mandate_id": "MND-CONDUIT-01-DOMAIN",
+      "title": "Slice 1 — Conduit Domain Kernels, URL Secret Sanitizer, and Connector Schemas",
+      "artifact_digest": "47c3e61b21f4bf907fc5a21b58aeb743626058d4d52cd062f51ea7bee7cdfa9c",
+      "invariants": [
+        "INV-001 (conduit.domain.bounds.admits_proton_posture): Proton connector capability admission accepts strictly READ_ONLY (0) and DRAFT_ONLY (1) postures and rejects GATED_WRITE (2).",
+        "INV-002 (conduit.domain.bounds.clamp_bridge_port): Loopback ports clamp into [1024, 65535], HTTP/socket timeouts clamp into [1, 30]s, Discord Retry-After waits clamp into [0, 60000]ms, and split 64-bit Snowflakes advance strictly monotonically.",
+        "INV-003 (conduit.domain.sanitization.sanitize_captured_url): Captured URLs strip embedded userinfo credentials, URL fragments, and sensitive authentication/session query parameters before Alloy framing or Plane B return."
+      ],
+      "contract_symbols": [
+        "conduit.domain.bounds.admits_proton_posture",
+        "conduit.domain.bounds.clamp_bridge_port",
+        "conduit.domain.bounds.clamp_http_timeout_sec",
+        "conduit.domain.bounds.clamp_rate_limit_wait_ms",
+        "conduit.domain.bounds.is_monotonic_snowflake_advance",
+        "conduit.domain.sanitization.sanitize_captured_url",
+        "conduit.domain.sanitization.split_discord_snowflake",
+        "conduit.domain.schemas.ProtonMailDraftSpec",
+        "test_admits_proton_posture_caps_at_draft_only",
+        "test_sanitize_captured_url_strips_tokens_and_userinfo"
+      ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-01-MANIFEST",
+      "title": "Slice 1 — Mypy Typed Follow Override for Upstream Alloy and Bedrock",
+      "artifact_digest": "47c3e61b21f4bf907fc5a21b58aeb743626058d4d52cd062f51ea7bee7cdfa9c",
+      "invariants": [
+        "INV-001 (conduit.domain.bounds.admits_proton_posture): Proton connector capability admission accepts strictly READ_ONLY (0) and DRAFT_ONLY (1) postures and rejects GATED_WRITE (2)."
+      ],
+      "contract_symbols": [
+        "conduit.domain.bounds.admits_proton_posture"
+      ]
+    }
+  ],
+  "architectural_notes": [],
+  "falsified_paths": []
+}

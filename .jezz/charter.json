@@ -9,7 +9,7 @@
     "detected_languages": [
       "python"
     ],
-    "existing_prod_modules": 3,
+    "existing_prod_modules": 5,
     "declared_dependencies": [
       "alloy",
       "augur",
@@ -30,9 +30,10 @@
     "missing_binaries": [],
     "verified_packages": [],
     "missing_packages": [],
-    "evidence_digest": "sha256:e50042ecf2f4d4aa94dafffe2ebaa823d5a45b0c42dbc7cc25dbc298ad5e8f1c"
+    "evidence_digest": "sha256:9b2291b3f445b05f802c861e59d33a0e597122960982bfb682f541809741708f"
   },
   "detected_triggers": [
+    "constrained_domain",
     "external_boundary",
     "universal"
   ],
@@ -101,6 +102,7 @@
         {
           "scope_id": "scope_conduit_domain",
           "owned_files": [
+            "pyproject.toml",
             "src/conduit/__init__.py",
             "src/conduit/domain/__init__.py",
             "src/conduit/domain/bounds.py",
@@ -343,8 +345,8 @@
   "lot_line_assessments": [
     {
       "mandate_id": "MND-CONDUIT-01-DOMAIN",
-      "disposition": "in_package",
-      "existing_prod_modules": 3,
+      "disposition": "workspace_compartment",
+      "existing_prod_modules": 5,
       "projected_package_modules": 5,
       "max_package_modules": 100,
       "exceeds_package_ceiling": false,
@@ -356,10 +358,12 @@
       "public_api_sufficient": true,
       "net_new_runtime_deps": [],
       "baseline_triggers": [
+        "constrained_domain",
         "external_boundary",
         "universal"
       ],
       "mandate_triggers": [
+        "constrained_domain",
         "external_boundary",
         "sensitive_context",
         "universal",
@@ -368,13 +372,13 @@
       "escalated_triggers": [
         "sensitive_context"
       ],
-      "rationale": "Mandate fits within JBC-COG-006 floorplate ceilings without uncontained satellite shear."
+      "rationale": "Zero-fan-in consumer capability introduces CRP dependency/trigger shear (deps=[], triggers=['sensitive_context']); isolate in a dedicated workspace compartment or member wheel."
     },
     {
       "mandate_id": "MND-CONDUIT-02-FIREFOX",
       "disposition": "in_package",
-      "existing_prod_modules": 3,
-      "projected_package_modules": 6,
+      "existing_prod_modules": 5,
+      "projected_package_modules": 8,
       "max_package_modules": 100,
       "exceeds_package_ceiling": false,
       "projected_compartment_modules": 3,
@@ -385,6 +389,7 @@
       "public_api_sufficient": true,
       "net_new_runtime_deps": [],
       "baseline_triggers": [
+        "constrained_domain",
         "external_boundary",
         "universal"
       ],
@@ -398,8 +403,8 @@
     {
       "mandate_id": "MND-CONDUIT-03-DISCORD",
       "disposition": "in_package",
-      "existing_prod_modules": 3,
-      "projected_package_modules": 5,
+      "existing_prod_modules": 5,
+      "projected_package_modules": 7,
       "max_package_modules": 100,
       "exceeds_package_ceiling": false,
       "projected_compartment_modules": 2,
@@ -410,6 +415,7 @@
       "public_api_sufficient": true,
       "net_new_runtime_deps": [],
       "baseline_triggers": [
+        "constrained_domain",
         "external_boundary",
         "universal"
       ],
@@ -424,8 +430,8 @@
     {
       "mandate_id": "MND-CONDUIT-04-PROTON",
       "disposition": "in_package",
-      "existing_prod_modules": 3,
-      "projected_package_modules": 5,
+      "existing_prod_modules": 5,
+      "projected_package_modules": 7,
       "max_package_modules": 100,
       "exceeds_package_ceiling": false,
       "projected_compartment_modules": 2,
@@ -436,6 +442,7 @@
       "public_api_sufficient": true,
       "net_new_runtime_deps": [],
       "baseline_triggers": [
+        "constrained_domain",
         "external_boundary",
         "universal"
       ],
@@ -449,8 +456,8 @@
     {
       "mandate_id": "MND-CONDUIT-05-GATEWAY",
       "disposition": "in_package",
-      "existing_prod_modules": 3,
-      "projected_package_modules": 8,
+      "existing_prod_modules": 5,
+      "projected_package_modules": 10,
       "max_package_modules": 100,
       "exceeds_package_ceiling": false,
       "projected_compartment_modules": 5,
@@ -461,6 +468,7 @@
       "public_api_sufficient": true,
       "net_new_runtime_deps": [],
       "baseline_triggers": [
+        "constrained_domain",
         "external_boundary",
         "universal"
       ],
@@ -472,5 +480,5 @@
       "rationale": "Mandate fits within JBC-COG-006 floorplate ceilings without uncontained satellite shear."
     }
   ],
-  "charter_seal": "sha256:1ff4e350d31b522513bcdb059dfc7b088be06af7c924cf6b885504f876273f05"
+  "charter_seal": "sha256:09d855a1de5f14d7c3e42d0c581ae35ee441653dd03b02253e1c8c07ca69b934"
 }
