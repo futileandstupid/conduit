@@ -86,6 +86,21 @@
       "contract_symbols": [
         "test_proton_loopback_imap_ingest_draft_append_and_zero_smtp"
       ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-05-GATEWAY",
+      "title": "Slice 5 — Conduit CLI, Stdio MCP Hub, Proton Lumo Desktop Bundle Exporter, and Transactional Sealer",
+      "artifact_digest": "a9eaea330640f68d71586fbafe3431213a921b13ca40f182a5651d3aff71f8f0",
+      "invariants": [
+        "INV-010 (conduit.gateway.cli.run_conduit_cli): All CLI anchors (--output-dir, --bundle-dir, mcp --root) resolve within workspace_root via ContainedPath, draft-mail and lumo-bundle default to dry-run unless --apply is passed, MCP tools set read_only_hint=True exclusively on zero-write handlers while pruning GATED_WRITE, and workspace sealing rolls back both blueprint.json and dossier.json on failure."
+      ],
+      "contract_symbols": [
+        "conduit.gateway.cli.run_conduit_cli",
+        "conduit.gateway.mcp_server.build_conduit_mcp_server",
+        "conduit.gateway.lumo_bundle.export_lumo_integration_bundle",
+        "conduit.gateway.sealer.seal_conduit_workspace",
+        "test_conduit_cli_dry_run_mcp_annotations_and_lumo_bundle"
+      ]
     }
   ],
   "architectural_notes": [],
