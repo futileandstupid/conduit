@@ -75,6 +75,17 @@
         "conduit.proton.connector.append_proton_draft_idempotent",
         "test_proton_loopback_imap_ingest_draft_append_and_zero_smtp"
       ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-04-PROTON-TESTFIX",
+      "title": "Slice 4 Test CA Fixture Linux Portability",
+      "artifact_digest": "b694fe6f5c9903964d2e33174f91c36a6b7466e620de92d7a9ab070cc74eff7c",
+      "invariants": [
+        "INV-008 (test_proton_loopback_imap_ingest_draft_append_and_zero_smtp): Proton Bridge pinned CA TLS verification tests run deterministically on both macOS and Linux OpenSSL capath runners."
+      ],
+      "contract_symbols": [
+        "test_proton_loopback_imap_ingest_draft_append_and_zero_smtp"
+      ]
     }
   ],
   "architectural_notes": [],
