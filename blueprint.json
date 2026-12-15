@@ -54,6 +54,19 @@
       "breaker_count": 2,
       "topological_rank": 0,
       "redline_status": "existing"
+    },
+    {
+      "room_id": "conduit/proton",
+      "label": "proton",
+      "member_id": ".",
+      "language": "python",
+      "wall_rating": "compartment_wall",
+      "module_count": 2,
+      "max_modules": 35,
+      "public_symbol_count": 11,
+      "breaker_count": 4,
+      "topological_rank": 0,
+      "redline_status": "existing"
     }
   ],
   "walls": [
@@ -86,6 +99,13 @@
       "thickness_px": 2
     },
     {
+      "wall_id": "wall:conduit/proton:envelope",
+      "room_id": "conduit/proton",
+      "adjacent_room_id": "",
+      "rating": "compartment_wall",
+      "thickness_px": 2
+    },
+    {
       "wall_id": "wall:conduit/discord|conduit/domain",
       "room_id": "conduit/discord",
       "adjacent_room_id": "conduit/domain",
@@ -96,6 +116,13 @@
       "wall_id": "wall:conduit/domain|conduit/firefox",
       "room_id": "conduit/domain",
       "adjacent_room_id": "conduit/firefox",
+      "rating": "compartment_wall",
+      "thickness_px": 2
+    },
+    {
+      "wall_id": "wall:conduit/domain|conduit/proton",
+      "room_id": "conduit/domain",
+      "adjacent_room_id": "conduit/proton",
       "rating": "compartment_wall",
       "thickness_px": 2
     }
@@ -566,6 +593,102 @@
       "redline_status": "existing"
     },
     {
+      "pin_id": "conduit/proton::in:BoundedImapFetchLimit",
+      "room_id": "conduit/proton",
+      "symbol_name": "BoundedImapFetchLimit",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/proton::in:BoundedRfc822Bytes",
+      "room_id": "conduit/proton",
+      "symbol_name": "BoundedRfc822Bytes",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/proton::in:LoopbackBridgeImapTransport",
+      "room_id": "conduit/proton",
+      "symbol_name": "LoopbackBridgeImapTransport",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/proton::in:ProtonBridgeConnector",
+      "room_id": "conduit/proton",
+      "symbol_name": "ProtonBridgeConnector",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/proton::in:ProtonImapTransportPort",
+      "room_id": "conduit/proton",
+      "symbol_name": "ProtonImapTransportPort",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/proton::in:ProtonJsonMap",
+      "room_id": "conduit/proton",
+      "symbol_name": "ProtonJsonMap",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/proton::in:ProtonJsonValue",
+      "room_id": "conduit/proton",
+      "symbol_name": "ProtonJsonValue",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/proton::in:ProtonMailRecord",
+      "room_id": "conduit/proton",
+      "symbol_name": "ProtonMailRecord",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/proton::in:ProtonRuntimeDeps",
+      "room_id": "conduit/proton",
+      "symbol_name": "ProtonRuntimeDeps",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/proton::in:append_proton_draft_idempotent",
+      "room_id": "conduit/proton",
+      "symbol_name": "append_proton_draft_idempotent",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/proton::in:build_proton_bridge_tls_context",
+      "room_id": "conduit/proton",
+      "symbol_name": "build_proton_bridge_tls_context",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/proton::in:build_rfc5322_draft_bytes",
+      "room_id": "conduit/proton",
+      "symbol_name": "build_rfc5322_draft_bytes",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
       "pin_id": "conduit/discord::out:conduit/domain",
       "room_id": "conduit/discord",
       "symbol_name": "out->conduit/domain",
@@ -576,6 +699,14 @@
     {
       "pin_id": "conduit/firefox::out:conduit/domain",
       "room_id": "conduit/firefox",
+      "symbol_name": "out->conduit/domain",
+      "direction": "outbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/proton::out:conduit/domain",
+      "room_id": "conduit/proton",
       "symbol_name": "out->conduit/domain",
       "direction": "outbound_port",
       "has_circuit_breaker": true,
@@ -708,6 +839,30 @@
       "room_id": "conduit/firefox",
       "symbol_name": "resolve_firefox_profile_dir",
       "guard_kind": "jezz_callable"
+    },
+    {
+      "breaker_id": "conduit/proton::cb:ProtonRuntimeDeps",
+      "room_id": "conduit/proton",
+      "symbol_name": "ProtonRuntimeDeps",
+      "guard_kind": "strict_schema"
+    },
+    {
+      "breaker_id": "conduit/proton::cb:append_proton_draft_idempotent",
+      "room_id": "conduit/proton",
+      "symbol_name": "append_proton_draft_idempotent",
+      "guard_kind": "jezz_callable"
+    },
+    {
+      "breaker_id": "conduit/proton::cb:build_proton_bridge_tls_context",
+      "room_id": "conduit/proton",
+      "symbol_name": "build_proton_bridge_tls_context",
+      "guard_kind": "jezz_callable"
+    },
+    {
+      "breaker_id": "conduit/proton::cb:build_rfc5322_draft_bytes",
+      "room_id": "conduit/proton",
+      "symbol_name": "build_rfc5322_draft_bytes",
+      "guard_kind": "jezz_callable"
     }
   ],
   "buses": [
@@ -737,6 +892,22 @@
         "sanitize_captured_url"
       ],
       "call_count": 1,
+      "has_breaker_guard": true,
+      "redline_status": "existing"
+    },
+    {
+      "bus_id": "conduit/proton->conduit/domain",
+      "source_room": "conduit/proton",
+      "target_room": "conduit/domain",
+      "port_symbols": [
+        "ProtonDraftAppendReceipt",
+        "ProtonMailDraftSpec",
+        "admits_proton_posture",
+        "clamp_bridge_port",
+        "clamp_http_timeout_sec",
+        "sanitize_captured_url"
+      ],
+      "call_count": 7,
       "has_breaker_guard": true,
       "redline_status": "existing"
     }
@@ -867,9 +1038,51 @@
       "kind": "external_package",
       "target_name": "pydantic",
       "redline_status": "existing"
+    },
+    {
+      "riser_id": "conduit/proton=>riser:external_package:alloy",
+      "room_id": "conduit/proton",
+      "kind": "external_package",
+      "target_name": "alloy",
+      "redline_status": "existing"
+    },
+    {
+      "riser_id": "conduit/proton=>riser:external_package:augur",
+      "room_id": "conduit/proton",
+      "kind": "external_package",
+      "target_name": "augur",
+      "redline_status": "existing"
+    },
+    {
+      "riser_id": "conduit/proton=>riser:external_package:bedrock",
+      "room_id": "conduit/proton",
+      "kind": "external_package",
+      "target_name": "bedrock",
+      "redline_status": "existing"
+    },
+    {
+      "riser_id": "conduit/proton=>riser:external_package:jezz",
+      "room_id": "conduit/proton",
+      "kind": "external_package",
+      "target_name": "jezz",
+      "redline_status": "existing"
+    },
+    {
+      "riser_id": "conduit/proton=>riser:external_package:pydantic",
+      "room_id": "conduit/proton",
+      "kind": "external_package",
+      "target_name": "pydantic",
+      "redline_status": "existing"
+    },
+    {
+      "riser_id": "conduit/proton=>riser:network_io:ssl",
+      "room_id": "conduit/proton",
+      "kind": "network_io",
+      "target_name": "ssl",
+      "redline_status": "existing"
     }
   ],
   "invariant_pins": [],
   "redlines": [],
-  "netlist_digest": "sha256:f8ce3bf546ee4405818af5c9f8c00caa24515994dd37a802d12745e66e79f55f"
+  "netlist_digest": "sha256:5c1ad03f25b0c5e7147f7cad0bc3383e7bc70d1121059b69a9a93c0093cc9e79"
 }

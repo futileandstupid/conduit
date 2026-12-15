@@ -1,0 +1,12 @@
+{
+  "permit_id": "PRM-CONDUIT-04-PROTON",
+  "mandate_id": "MND-CONDUIT-04-PROTON",
+  "head_sha": "5253df5f1495c06db34fd34e965eeed5a82d82b1",
+  "red_attestation_digest": "sha256:b7eb300f8a919e41b2e60a3f764efe487482fe9a030b8835476b9fe374433f42",
+  "green_test_digest": "sha256:19af6643304813f95d9f4015b5cd627b811ce28539652bbfc5801f05c6fcbed4",
+  "artifact_digest": "sha256:4cd0063e415ce11fdd54a413e9e112234b29fffd8e9439394c3d9df4331ffc4e",
+  "dossier_relpath": ".jezz/dossiers/PRM-CONDUIT-04-PROTON.json",
+  "contract_obligations_checked": 1,
+  "sealed_at_iso": "2026-12-15T22:03:19Z",
+  "receipt_seal": "sha256:34300c68c132a4e66e4fe496bdcde818090405bbe2adfd3896eb7e81704f686b"
+}
