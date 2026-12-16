@@ -2,6 +2,7 @@
 
 import configparser
 import contextlib
+import re
 import sqlite3
 import tempfile
 from collections.abc import Mapping
@@ -52,7 +53,9 @@ type FirefoxArtifactKind = Literal["bookmark", "history_visit", "open_tab"]
 
 _JSON_MAP_ADAPTER: Final[TypeAdapter[FirefoxJsonMap]] = TypeAdapter(FirefoxJsonMap)
 _MAX_PLACES_DB_BYTES: Final[int] = 268_435_456
+_MAX_PRTIME_US: Final[int] = 4_102_444_800_000_000
 _COPY_CHUNK_BYTES: Final[int] = 65_536
+_DRIVE_PREFIX_RE: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z]:")
 _PLACES_FILES: Final[tuple[str, ...]] = ("places.sqlite", "places.sqlite-wal", "places.sqlite-shm")
 _SESSION_RELPATHS: Final[tuple[str, ...]] = (
     "sessionstore-backups/recovery.jsonlz4",
@@ -94,9 +97,9 @@ class _RawFirefoxItem:
 def _prtime_us_to_iso(raw_us: object, fallback_iso: str) -> str:
     if not isinstance(raw_us, int) or isinstance(raw_us, bool) or raw_us <= 0:
         return fallback_iso
-    epoch_sec = raw_us / 1_000_000.0
-    if epoch_sec > 4_102_444_800.0:
+    if raw_us > _MAX_PRTIME_US:
         return fallback_iso
+    epoch_sec = raw_us / 1_000_000.0
     dt = datetime.fromtimestamp(epoch_sec, tz=UTC)
     ms = dt.microsecond // 1000
     return f"{dt.strftime('%Y-%m-%dT%H:%M:%S')}.{ms:03d}Z"
@@ -117,17 +120,34 @@ def _clean_title(raw_title: object, fallback_url: str) -> str:
     return fallback_url[:1024]
 
 
+def _validate_relative_ini_subpath(raw_subpath: str, label: str) -> str:
+    cleaned = raw_subpath.strip()
+    segments = cleaned.replace("\\", "/").split("/")
+    if (
+        not cleaned
+        or cleaned.startswith(("/", "\\"))
+        or _DRIVE_PREFIX_RE.match(cleaned) is not None
+        or ".." in segments
+    ):
+        msg = (
+            f"Firefox profiles.ini {label} '{cleaned}' escapes root or specifies "
+            "a non-relative path (INV-004, INV-012, JBC-SEC-006)."
+        )
+        raise ValueError(msg)
+    return "/".join(seg for seg in segments if seg and seg != ".")
+
+
 def _extract_ini_profiles(
     parser: configparser.RawConfigParser,
     root: Path,
-) -> tuple[list[tuple[str, str, ContainedPath, bool]], str | None]:
+) -> tuple[list[tuple[str, str, ContainedPath, bool]], list[str]]:
     entries: list[tuple[str, str, ContainedPath, bool]] = []
-    install_default: str | None = None
+    install_defaults: list[str] = []
     for sec in parser.sections():
-        if sec.startswith("Install") and install_default is None:
+        if sec.startswith("Install"):
             cand_def = parser.get(sec, "Default", fallback="").strip()
             if cand_def:
-                install_default = cand_def
+                install_defaults.append(_validate_relative_ini_subpath(cand_def, f"[{sec}]"))
             continue
         if not sec.startswith("Profile"):
             continue
@@ -141,30 +161,42 @@ def _extract_ini_profiles(
         rel_path = parser.get(sec, "Path", fallback="").strip()
         if not rel_path:
             continue
-        cp = ContainedPath.from_parts(root, rel_path)
+        norm_rel = _validate_relative_ini_subpath(rel_path, f"[{sec}]")
+        cp = ContainedPath.from_parts(root, norm_rel)
         name = parser.get(sec, "Name", fallback=sec).strip() or sec
         is_def = parser.get(sec, "Default", fallback="0").strip() == "1"
         entries.append((sec, name, cp, is_def))
-    return entries, install_default
+    return entries, install_defaults
+
+
+def _match_profile_entry(
+    entries: list[tuple[str, str, ContainedPath, bool]],
+    needle: str,
+) -> ContainedPath | None:
+    for sec, name, cp, _ in entries:
+        if needle in {sec, name, cp.relative_posix}:
+            return cp
+    return None
 
 
 def _select_ini_profile(
     entries: list[tuple[str, str, ContainedPath, bool]],
-    install_default: str | None,
+    install_defaults: list[str],
     wanted_name: str | None,
-    root: Path,
 ) -> ContainedPath:
     if not entries:
         msg = "Firefox profiles.ini defines zero valid IsRelative=1 profile sections."
         raise ValueError(msg)
     if wanted_name is not None:
-        for sec, name, cp, _ in entries:
-            if wanted_name in {sec, name, cp.relative_posix}:
-                return cp
+        matched_wanted = _match_profile_entry(entries, wanted_name)
+        if matched_wanted is not None:
+            return matched_wanted
         msg = f"Firefox profile '{wanted_name}' not found in profiles.ini."
         raise FileNotFoundError(msg)
-    if install_default is not None:
-        return ContainedPath.from_parts(root, install_default)
+    for cand_default in install_defaults:
+        matched_install = _match_profile_entry(entries, cand_default)
+        if matched_install is not None:
+            return matched_install
     for _, _, cp, is_def in entries:
         if is_def:
             return cp
@@ -173,7 +205,7 @@ def _select_ini_profile(
 
 @jezz_callable
 def resolve_firefox_profile_dir(config: FirefoxConnectorConfig) -> ContainedPath:
-    """Resolve a Firefox profile directory strictly inside ``config.profile_root`` (INV-004)."""
+    """Resolve a Firefox profile directory strictly inside ``config.profile_root`` (INV-004/012)."""
     root = config.profile_root.resolved_path
     if config.profile_subpath is not None:
         return ContainedPath.from_parts(root, config.profile_subpath)
@@ -181,8 +213,8 @@ def resolve_firefox_profile_dir(config: FirefoxConnectorConfig) -> ContainedPath
     if ini_cp.resolved_path.is_file():
         parser = configparser.RawConfigParser()
         parser.read_string(read_bounded_text(ini_cp, max_bytes=262_144))
-        entries, install_default = _extract_ini_profiles(parser, root)
-        return _select_ini_profile(entries, install_default, config.profile_name, root)
+        entries, install_defaults = _extract_ini_profiles(parser, root)
+        return _select_ini_profile(entries, install_defaults, config.profile_name)
     if config.profile_name is not None:
         return ContainedPath.from_parts(root, config.profile_name)
     return config.profile_root

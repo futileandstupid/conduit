@@ -1,0 +1,12 @@
+{
+  "permit_id": "PRM-CONDUIT-06-03-DISCORD",
+  "mandate_id": "MND-CONDUIT-06-03-DISCORD",
+  "head_sha": "a3464a3c67dfdf9f6c210ac630d5ec6758aa4136",
+  "red_attestation_digest": "sha256:58e8bc7c5b0e539739cce6dd78bf3d327ce1c6881d70375ed667af54ca99ddee",
+  "green_test_digest": "sha256:7ad3804e9c872dfd5975cc4f34b16f10a7e1aae63fb6c2371558e3dd1b4f6dd0",
+  "artifact_digest": "sha256:ac5cecc534aa85e884315226990abff50d41ebc69d92096f08eff3016312dcbe",
+  "dossier_relpath": ".jezz/dossiers/PRM-CONDUIT-06-03-DISCORD.json",
+  "contract_obligations_checked": 6,
+  "sealed_at_iso": "2026-12-15T23:26:42Z",
+  "receipt_seal": "sha256:853314c0553480a2e27e66998ce63301cd85428a1631fd484b84c1174fc4b035"
+}

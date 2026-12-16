@@ -29,6 +29,60 @@ from conduit.domain import (
 _FORBIDDEN_DOMAIN_IMPORTS: frozenset[str] = frozenset(
     {"httpx", "sqlite3", "imaplib", "smtplib", "mcp"}
 )
+_CREDENTIAL_KEY_VARIANTS: tuple[str, ...] = (
+    "accessToken",
+    "refreshToken",
+    "idToken",
+    "apiKey",
+    "apiToken",
+    "sessionId",
+    "sessionToken",
+    "auth_token",
+    "oauth_token",
+    "authorization",
+    "X-Amz-Signature",
+    "X-Amz-Credential",
+    "X-Amz-Security-Token",
+    "secret_key",
+    "password1",
+    "passwd",
+    "passphrase",
+    "pwd",
+    "tok",
+    "cred",
+    "bearer_token",
+    "otp",
+    "csrfToken",
+    "xsrf_token",
+    "nonce",
+    "ticket",
+    "cookie",
+    "sid",
+    "sig",
+    "code",
+    "state",
+    "utm_medium",
+    "fbclid",
+    "gclid",
+    "dclid",
+    "msclkid",
+    "yclid",
+    "mc_eid",
+)
+
+
+def _synthetic_prefixed_tokens() -> tuple[str, ...]:
+    tail = "z9x8c7v6b5n4m3q2"
+    jwt_seg = ".".join(("eyJ" + "hbGciOiJIUzI1NiJ9", "eyJ" + "zdWIiOiIxIn0", "sig0"))
+    return (
+        jwt_seg,
+        "sk-" + tail,
+        "ghp_" + tail,
+        "github_pat_" + tail,
+        "xoxb-" + tail,
+        "AIza" + tail,
+        "AKIA" + tail,
+    )
 
 
 def test_domain_compartment_imports_zero_io_adapters() -> None:
@@ -59,6 +113,65 @@ def test_sanitize_captured_url_strips_tokens_and_userinfo() -> None:
     assert cleaned == "https://sub.example.com:8443/docs/report?page=2&sort=desc"
 
 
+def test_sanitize_captured_url_whole_class_query_and_path_redaction() -> None:
+    """Enforce ';' query split, whole-class key/value stripping, and path redaction (INV-011)."""
+    semicolon_dirty = (
+        "https://api.example.org/v1/items?page=1;accessToken=leak_camel"
+        ";X-Amz-Signature=leak_sig&X-Amz-Credential=leak_cred"
+        ";X-Amz-Security-Token=leak_st&password1=leak_pw;passphrase=leak_pp"
+        "&otp=991122;ticket=leak_tkt;cookie=leak_ck&mc_eid=leak_mc;sort=asc"
+    )
+    assert sanitize_captured_url(semicolon_dirty) == (
+        "https://api.example.org/v1/items?page=1&sort=asc"
+    )
+
+    synth_tokens = _synthetic_prefixed_tokens()
+    val_parts = [f"q{idx}={tok}" for idx, tok in enumerate(synth_tokens)]
+    val_parts.append("q_bearer=Bearer%20synthetic_val")
+    value_secrets_url = "https://example.org/hook?keep=yes;" + "&".join(val_parts)
+    assert sanitize_captured_url(value_secrets_url) == "https://example.org/hook?keep=yes"
+
+    expected_paths: list[tuple[str, str]] = [
+        (
+            "https://discord.com/api/webhooks/1450000000000000001/hook_tok_99?wait=true",
+            "https://discord.com/api/webhooks/1450000000000000001/REDACTED?wait=true",
+        ),
+        (
+            "https://hooks.example.org/webhooks/98765/hook_tok_123/slack",
+            "https://hooks.example.org/webhooks/98765/REDACTED/slack",
+        ),
+        (
+            "https://auth.example.org/reset/rst_val_99",
+            "https://auth.example.org/reset/REDACTED",
+        ),
+        (
+            "https://auth.example.org/account/reset-password/rp_val_88",
+            "https://auth.example.org/account/reset-password/REDACTED",
+        ),
+        (
+            "https://auth.example.org/verify/ver_val_77",
+            "https://auth.example.org/verify/REDACTED",
+        ),
+        (
+            "https://auth.example.org/magic/mg_val_66",
+            "https://auth.example.org/magic/REDACTED",
+        ),
+        (
+            "https://auth.example.org/login/magic-link/ml_val_55",
+            "https://auth.example.org/login/magic-link/REDACTED",
+        ),
+    ]
+    for tok in synth_tokens:
+        expected_paths.append(
+            (
+                f"https://keys.example.org/v1/{tok}/meta",
+                "https://keys.example.org/v1/REDACTED/meta",
+            )
+        )
+    for raw_path_url, expected_clean in expected_paths:
+        assert sanitize_captured_url(raw_path_url) == expected_clean
+
+
 def test_sanitize_captured_url_handles_ipv6_and_rejects_unsafe_schemes() -> None:
     """Preserve bracketed IPv6 hosts while rejecting non-HTTP(S) schemes and malformed URLs."""
     ipv6_clean = sanitize_captured_url(
@@ -79,51 +192,30 @@ def test_sanitize_captured_url_handles_ipv6_and_rejects_unsafe_schemes() -> None
 
 
 @given(
-    secret_key=st.sampled_from(
-        (
-            "token",
-            "access_token",
-            "id_token",
-            "refresh_token",
-            "code",
-            "key",
-            "api_key",
-            "secret",
-            "sig",
-            "signature",
-            "session",
-            "sessionid",
-            "sid",
-            "auth",
-            "jwt",
-            "password",
-            "state",
-            "nonce",
-            "utm_campaign",
-            "fbclid",
-            "gclid",
-        )
-    ),
+    secret_key=st.sampled_from(_CREDENTIAL_KEY_VARIANTS),
+    delim=st.sampled_from(("&", ";")),
     secret_val=st.text(
         alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-",
-        min_size=4,
+        min_size=6,
         max_size=32,
     ),
     safe_val=st.integers(min_value=1, max_value=9999),
 )
 def test_sanitize_captured_url_property_never_leaks_sensitive_params(
     secret_key: str,
+    delim: str,
     secret_val: str,
     safe_val: int,
 ) -> None:
-    """Property: sensitive query keys, userinfo, and fragments are always stripped."""
-    varied_key = secret_key.upper() if safe_val % 2 == 0 else secret_key
+    """Property: whole-class credential keys across '&' and ';' never survive sanitization."""
+    varied_key = secret_key.upper() if safe_val % 3 == 0 else secret_key
     raw = (
-        f"https://user_a:secret_pw@example.org/items"
-        f"?{varied_key}={secret_val}&page={safe_val}#frag_{secret_val}"
+        f"https://user_a:secret_pw@example.org/webhooks/12345/{secret_val}"
+        f"?{varied_key}=val_{secret_val}{delim}page={safe_val}#frag_{secret_val}"
     )
     sanitized = sanitize_captured_url(raw)
-    assert sanitized == f"https://example.org/items?page={safe_val}"
+    assert sanitized == f"https://example.org/webhooks/12345/REDACTED?page={safe_val}"
+    assert f"val_{secret_val}" not in sanitized
     assert "user_a" not in sanitized
     assert "secret_pw" not in sanitized
     assert "#" not in sanitized

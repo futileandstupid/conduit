@@ -101,6 +101,83 @@
         "conduit.gateway.sealer.seal_conduit_workspace",
         "test_conduit_cli_dry_run_mcp_annotations_and_lumo_bundle"
       ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-06-01-DOMAIN",
+      "title": "Permit 1 — Whole-Class URL Query & Path Secret Sanitization (INV-011)",
+      "artifact_digest": "304f4fa80fcd3013c0e209fc5373bbe7eb445170cad7a6a416d8d7823e75895e",
+      "invariants": [
+        "INV-011 (conduit.domain.sanitization.sanitize_captured_url): sanitize_captured_url splits query strings on '&' and ';', drops any parameter matching whole-class credential/tracking tokens or JWT/secret-prefixed values, and redacts webhook, reset/verify/magic-link, JWT, and secret-prefixed URL path segments to REDACTED."
+      ],
+      "contract_symbols": [
+        "conduit.domain.sanitization.sanitize_captured_url",
+        "test_sanitize_captured_url_strips_tokens_and_userinfo",
+        "test_sanitize_captured_url_whole_class_query_and_path_redaction"
+      ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-06-02-FIREFOX",
+      "title": "Permit 2 — Firefox PRTime Arbitrary-Precision Int Bound & Install Default Validation (INV-012)",
+      "artifact_digest": "ac29eae19f814d953771c4a58543a013587186cedcbec50fd22567c8b309bd1a",
+      "invariants": [
+        "INV-012 (conduit.firefox.connector.resolve_firefox_profile_dir): _prtime_us_to_iso checks raw_us <= 4_102_444_800_000_000 as an integer prior to float division across arbitrary-precision Python ints, and profiles.ini [Install*] Default resolution rejects leading '/', '\\', drive prefixes, and '..' segments and matches strictly validated IsRelative=1 profile entries."
+      ],
+      "contract_symbols": [
+        "conduit.firefox.connector.FirefoxConnector",
+        "conduit.firefox.connector.resolve_firefox_profile_dir",
+        "test_firefox_readonly_snapshot_and_mozlz4_session_ingest",
+        "test_firefox_prtime_huge_int_and_install_default_containment"
+      ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-06-03-DISCORD",
+      "title": "Permit 3 — Discord Positive-Infinity Retry-After Clamp & Ambiguous Post Watermark (INV-013)",
+      "artifact_digest": "ac5cecc534aa85e884315226990abff50d41ebc69d92096f08eff3016312dcbe",
+      "invariants": [
+        "INV-013 (conduit.discord.connector.post_discord_message_idempotent): Discord Retry-After header and 429 body parsing maps NaN or <= 0 to 0 ms and clamps positive infinity (+inf, Infinity, 1e999) to MAX_RATE_LIMIT_WAIT_MS (60_000 ms); post_discord_message_idempotent transitions watermarks to non-retryable 'ambiguous' (raising fail-closed CasConflictError on retry) upon any exception after HTTP POST transmission begins or failure of the final 'published' put_state_cas."
+      ],
+      "contract_symbols": [
+        "conduit.discord.connector.DiscordConnector",
+        "conduit.discord.connector.post_discord_message_idempotent",
+        "test_discord_snowflake_watermark_staging_and_rate_limit",
+        "test_discord_inf_retry_after_clamp_and_ambiguous_post_fail_closed"
+      ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-06-04-PROTON",
+      "title": "Permit 4 — Proton Bridge Ambiguous Draft APPEND Watermark Split (INV-013)",
+      "artifact_digest": "723268aa29a0890b91c0471bfc461f2f47445eada1f5604a67827413d75f2f70",
+      "invariants": [
+        "INV-013 (conduit.proton.connector.append_proton_draft_idempotent): append_proton_draft_idempotent separates pre-transmission setup (retryable 'failed' on local CA/vault setup errors before append_draft_rfc822 starts) from IMAP APPEND transmission, persisting non-retryable status 'ambiguous' (raising fail-closed CasConflictError on retry) when append_draft_rfc822 or the final 'appended' put_state_cas fails."
+      ],
+      "contract_symbols": [
+        "conduit.proton.connector.ProtonBridgeConnector",
+        "conduit.proton.connector.append_proton_draft_idempotent",
+        "test_proton_loopback_imap_ingest_draft_append_and_zero_smtp",
+        "test_proton_tls_ca_missing_and_stale_lease_recovery"
+      ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-06-05-SEAL",
+      "title": "Workspace Transactional Blueprint & Dossier Refresh (INV-010)",
+      "artifact_digest": "723268aa29a0890b91c0471bfc461f2f47445eada1f5604a67827413d75f2f70",
+      "invariants": [
+        "INV-010 (test_transactional_sealer_two_file_rollback_and_workspace_seal): seal_conduit_workspace verifies dynamic gates, full-book JBC occupancy, LVS netlist parity, Z3 deductive proofs, and 5-phase PCE dossier audit before transactionally writing blueprint.json and dossier.json."
+      ],
+      "contract_symbols": [
+        "test_transactional_sealer_two_file_rollback_and_workspace_seal"
+      ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-06-01-DOMAIN-STYLE",
+      "title": "Trim Test Docstring to 100-Char Ruff Limit (INV-011)",
+      "artifact_digest": "60201dd7ee55cf5f6e87338a04aecdecef8382f2b73bff6481f2752dcc204778",
+      "invariants": [
+        "INV-011 (test_sanitize_captured_url_whole_class_query_and_path_redaction): tests/test_domain_contracts.py adheres to the 100-character Ruff E501 line-length ceiling."
+      ],
+      "contract_symbols": [
+        "test_sanitize_captured_url_whole_class_query_and_path_redaction"
+      ]
     }
   ],
   "architectural_notes": [],

@@ -216,6 +216,70 @@ async def test_firefox_rejects_external_is_relative_zero_and_traversal(tmp_path:
 
 
 @pytest.mark.asyncio
+async def test_firefox_prtime_huge_int_and_install_default_containment(
+    tmp_path: Path,
+) -> None:
+    """Bound arbitrary-precision PRTime ints before float division & gate [Install*] Default."""
+    root_cp = ContainedPath.from_parts(tmp_path, "ff_bounds")
+    p1_cp = ContainedPath.from_parts(root_cp.resolved_path, "Profiles/p1")
+    backups_cp = ContainedPath.from_parts(p1_cp.resolved_path, "sessionstore-backups")
+    backups_cp.resolved_path.mkdir(parents=True, exist_ok=True)
+    ini_cp = ContainedPath.from_parts(root_cp.resolved_path, "profiles.ini")
+
+    for unsafe_default in (
+        "/" + "outside_root",
+        "\\" + "outside_share",
+        "D" + ":" + "\\outside_drive",
+        "Profiles/../../outside",
+    ):
+        ini_cp.resolved_path.write_text(
+            f"[Install123]\nDefault={unsafe_default}\n\n"
+            "[Profile0]\nName=p1\nIsRelative=1\nPath=Profiles/p1\nDefault=1\n",
+            encoding="utf-8",
+        )
+        with pytest.raises(ValueError):
+            resolve_firefox_profile_dir(FirefoxConnectorConfig(profile_root=root_cp))
+
+    ini_cp.resolved_path.write_text(
+        "[Install123]\nDefault=Profiles/unlisted_ghost\n\n"
+        "[Profile0]\nName=p1\nIsRelative=1\nPath=Profiles/p1\nDefault=1\n",
+        encoding="utf-8",
+    )
+    resolved_cp = resolve_firefox_profile_dir(FirefoxConnectorConfig(profile_root=root_cp))
+    assert resolved_cp.resolved_path == p1_cp.resolved_path
+
+    huge_session = {
+        "windows": [
+            {
+                "tabs": [
+                    {
+                        "lastAccessed": 10**400,
+                        "entries": [{"url": "https://example.org/huge-int", "title": "Huge Int"}],
+                    },
+                    {
+                        "lastAccessed": 4_102_444_800_001,
+                        "entries": [{"url": "https://example.org/post-2100", "title": "Post 2100"}],
+                    },
+                ]
+            }
+        ]
+    }
+    rec_cp = ContainedPath.from_parts(backups_cp.resolved_path, "recovery.jsonlz4")
+    rec_cp.resolved_path.write_bytes(
+        _encode_mozlz4_literal_only(json.dumps(huge_session).encode("utf-8"))
+    )
+    cfg = FirefoxConnectorConfig(
+        profile_root=root_cp,
+        default_ingest_timestamp="2026-12-15T00:00:00.000Z",
+    )
+    envelopes = await FirefoxConnector(cfg).ingest_batch(limit=10)
+    assert len(envelopes) == 2
+    dumped = "\n".join(env.model_dump_json() for env in envelopes)
+    assert "https://example.org/huge-int" in dumped
+    assert "https://example.org/post-2100" in dumped
+
+
+@pytest.mark.asyncio
 async def test_firefox_profile_resolution_modes_and_minimal_places_fallback(
     tmp_path: Path,
 ) -> None:
