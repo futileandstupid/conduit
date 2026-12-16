@@ -258,9 +258,7 @@ async def test_firefox_prtime_huge_int_and_install_default_containment(
                     },
                     {
                         "lastAccessed": 4_102_444_800_001,
-                        "entries": [
-                            {"url": "https://example.org/post-2100", "title": "Post 2100"}
-                        ],
+                        "entries": [{"url": "https://example.org/post-2100", "title": "Post 2100"}],
                     },
                 ]
             }
