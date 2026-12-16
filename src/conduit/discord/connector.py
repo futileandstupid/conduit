@@ -49,6 +49,7 @@ from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
 from conduit.domain import (
     DISCORD_API_V10_BASE_URL,
+    MAX_RATE_LIMIT_WAIT_MS,
     DiscordConnectorConfig,
     DiscordMessagePostReceipt,
     DiscordMessageText,
@@ -81,6 +82,11 @@ _CAS_MAX_ATTEMPTS: Final[int] = 4
 _RATE_LIMIT_MAX_ATTEMPTS: Final[int] = 2
 _STALE_IN_FLIGHT_LEASE_MS: Final[int] = 120_000
 _EMBEDDED_URL_RE: Final[re.Pattern[str]] = re.compile(r"https?://[^\s<>\"')]+")
+_BODY_RETRY_AFTER_RE: Final[re.Pattern[bytes]] = re.compile(
+    rb'"retry_after"\s*:\s*"?([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?'
+    rb'|[+-]?(?:inf|infinity|nan))"?',
+    re.IGNORECASE,
+)
 
 
 class DiscordMessageRecord(CoreRecord):
@@ -136,7 +142,7 @@ class _PersistedChannelWatermark(BaseModel):
 class _PersistedPostWatermark(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
-    status: Literal["in_flight", "published", "failed"]
+    status: Literal["in_flight", "published", "failed", "ambiguous"]
     channel_id: SnowflakeIdStr
     remote_message_id: IdentifierStr
     claimed_at_epoch_ms: NonNegativeInt
@@ -149,6 +155,15 @@ class _DiscordRuntimeCtx:
     secret_provider: SecretProviderPort
     http_client: httpx.AsyncClient | None
     sleep_ms_fn: SleepMsCallable
+
+
+@dataclass(frozen=True)
+class _PreparedDiscordRequest:
+    method: Literal["GET", "POST"]
+    url: httpx.URL
+    headers: Mapping[str, str]
+    params: Mapping[str, str] | None = None
+    json_body: DiscordJsonMap | None = None
 
 
 async def _default_sleep_ms(wait_ms: int) -> None:
@@ -223,6 +238,17 @@ def _build_bot_headers(
     }
 
 
+def _seconds_float_to_wait_ms(parsed: float) -> int:
+    if math.isnan(parsed) or parsed <= 0.0:
+        return 0
+    if math.isinf(parsed) or parsed >= float(MAX_RATE_LIMIT_WAIT_MS):
+        return clamp_rate_limit_wait_ms(MAX_RATE_LIMIT_WAIT_MS)
+    scaled_ms = parsed * 1000.0
+    if math.isinf(scaled_ms) or scaled_ms >= float(MAX_RATE_LIMIT_WAIT_MS):
+        return clamp_rate_limit_wait_ms(MAX_RATE_LIMIT_WAIT_MS)
+    return clamp_rate_limit_wait_ms(math.ceil(scaled_ms))
+
+
 def _parse_wait_header_ms(raw_seconds: str | None) -> int:
     if raw_seconds is None or not raw_seconds.strip():
         return 0
@@ -230,10 +256,7 @@ def _parse_wait_header_ms(raw_seconds: str | None) -> int:
         parsed = float(raw_seconds.strip())
     except ValueError:
         return 0
-    if not math.isfinite(parsed) or parsed <= 0.0:
-        return 0
-    raw_ms = min(1_000_000, math.ceil(parsed * 1000.0))
-    return clamp_rate_limit_wait_ms(raw_ms)
+    return _seconds_float_to_wait_ms(parsed)
 
 
 async def _read_streamed_response_bytes(resp: httpx.Response, max_bytes: int) -> bytes:
@@ -256,12 +279,19 @@ def _extract_429_wait_ms(headers: httpx.Headers, body_bytes: bytes) -> int:
     header_ms = _parse_wait_header_ms(headers.get("Retry-After"))
     if header_ms > 0 or not body_bytes:
         return header_ms
-    with contextlib.suppress(ValueError):
+    try:
         decoded = _JSON_VALUE_ADAPTER.validate_json(body_bytes)
-        if isinstance(decoded, dict):
-            ra = decoded.get("retry_after")
-            if isinstance(ra, int | float) and not isinstance(ra, bool) and ra > 0:
-                return clamp_rate_limit_wait_ms(min(1_000_000, math.ceil(float(ra) * 1000.0)))
+    except ValueError:
+        matched = _BODY_RETRY_AFTER_RE.search(body_bytes[:4096])
+        if matched is not None:
+            return _parse_wait_header_ms(matched.group(1).decode("ascii", errors="ignore"))
+        return 0
+    if isinstance(decoded, dict):
+        ra = decoded.get("retry_after")
+        if isinstance(ra, int | float) and not isinstance(ra, bool):
+            return _seconds_float_to_wait_ms(float(ra))
+        if isinstance(ra, str):
+            return _parse_wait_header_ms(ra)
     return 0
 
 
@@ -283,15 +313,11 @@ async def _send_single_streamed_request(
     return resp.status_code, resp.headers, raw_bytes, resp
 
 
-async def _execute_with_rate_limit(
+async def _execute_prepared_with_rate_limit(
     ctx: _DiscordRuntimeCtx,
     client: httpx.AsyncClient,
-    method: Literal["GET", "POST"],
-    url: httpx.URL,
-    params: Mapping[str, str] | None,
-    json_body: DiscordJsonMap | None,
+    prepared: _PreparedDiscordRequest,
 ) -> DiscordJsonValue:
-    headers = _build_bot_headers(ctx.config, ctx.secret_provider)
     timeout_sec = clamp_http_timeout_sec(ctx.config.timeout_sec)
     budget = LoopBudget(max_steps=_RATE_LIMIT_MAX_ATTEMPTS)
     attempt = 0
@@ -299,11 +325,11 @@ async def _execute_with_rate_limit(
         budget.tick()
         attempt += 1
         req = client.build_request(
-            method,
-            url,
-            headers=headers,
-            params=params,
-            json=json_body,
+            prepared.method,
+            prepared.url,
+            headers=prepared.headers,
+            params=prepared.params,
+            json=prepared.json_body,
             timeout=float(timeout_sec),
         )
         status, resp_headers, body_bytes, resp = await _send_single_streamed_request(
@@ -327,6 +353,17 @@ async def _execute_with_rate_limit(
     raise RuntimeError(msg)
 
 
+async def _dispatch_prepared_discord_request(
+    ctx: _DiscordRuntimeCtx,
+    prepared: _PreparedDiscordRequest,
+) -> DiscordJsonValue:
+    if ctx.http_client is not None:
+        return await _execute_prepared_with_rate_limit(ctx, ctx.http_client, prepared)
+    timeout_sec = clamp_http_timeout_sec(ctx.config.timeout_sec)
+    async with httpx.AsyncClient(timeout=float(timeout_sec)) as owned_client:
+        return await _execute_prepared_with_rate_limit(ctx, owned_client, prepared)
+
+
 async def _dispatch_discord_request(
     ctx: _DiscordRuntimeCtx,
     method: Literal["GET", "POST"],
@@ -335,11 +372,15 @@ async def _dispatch_discord_request(
     params: Mapping[str, str] | None = None,
     json_body: DiscordJsonMap | None = None,
 ) -> DiscordJsonValue:
-    if ctx.http_client is not None:
-        return await _execute_with_rate_limit(ctx, ctx.http_client, method, url, params, json_body)
-    timeout_sec = clamp_http_timeout_sec(ctx.config.timeout_sec)
-    async with httpx.AsyncClient(timeout=float(timeout_sec)) as owned_client:
-        return await _execute_with_rate_limit(ctx, owned_client, method, url, params, json_body)
+    headers = _build_bot_headers(ctx.config, ctx.secret_provider)
+    prepared = _PreparedDiscordRequest(
+        method=method,
+        url=url,
+        headers=headers,
+        params=params,
+        json_body=json_body,
+    )
+    return await _dispatch_prepared_discord_request(ctx, prepared)
 
 
 @jezz_callable
@@ -463,6 +504,12 @@ def _inspect_post_watermark(
             deduplicated=True,
             cas_version=max(1, version),
         )
+    if wm.status == "ambiguous":
+        msg = (
+            f"Discord GATED_WRITE for '{correlation_key}' has ambiguous post-transmission "
+            f"outcome (version={version}); automatic retry blocked fail-closed (INV-013)."
+        )
+        raise CasConflictError(msg)
     if wm.status == "in_flight" and (now_val - wm.claimed_at_epoch_ms) <= _STALE_IN_FLIGHT_LEASE_MS:
         msg = (
             f"Discord GATED_WRITE for '{correlation_key}' is already in_flight "
@@ -521,31 +568,70 @@ def _claim_post_lease(
     raise CasConflictError(msg)
 
 
-def _mark_post_failed(
+def _persist_post_outcome(
     state_store: OperationalStatePort,
     correlation_key: str,
-    channel_id: SnowflakeIdStr,
     claimed_ver: int,
     now_val: int,
+    watermark: _PersistedPostWatermark,
 ) -> None:
-    failed = (
-        _PersistedPostWatermark(
-            status="failed",
-            channel_id=channel_id,
-            remote_message_id="failed",
-            claimed_at_epoch_ms=now_val,
-        )
-        .model_dump_json()
-        .encode("utf-8")
-    )
-    with contextlib.suppress(CasConflictError):
+    encoded = watermark.model_dump_json().encode("utf-8")
+    try:
         state_store.put_state_cas(
             _POST_WATERMARK_NAMESPACE,
             correlation_key,
-            failed,
+            encoded,
             expected_version=claimed_ver,
             updated_at_epoch_ms=now_val,
         )
+    except CasConflictError:
+        if watermark.status != "ambiguous":
+            return
+        existing = state_store.get_state(_POST_WATERMARK_NAMESPACE, correlation_key)
+        if existing is None:
+            return
+        cur = _PersistedPostWatermark.model_validate_json(existing.payload_bytes.decode("utf-8"))
+        if cur.status == "published":
+            return
+        with contextlib.suppress(CasConflictError):
+            state_store.put_state_cas(
+                _POST_WATERMARK_NAMESPACE,
+                correlation_key,
+                encoded,
+                expected_version=existing.version,
+                updated_at_epoch_ms=now_val,
+            )
+
+
+def _prepare_discord_post(
+    config: DiscordConnectorConfig,
+    request: DiscordPostRequest,
+    state_store: OperationalStatePort,
+    secret_provider: SecretProviderPort | None,
+    http_client: httpx.AsyncClient | None,
+) -> tuple[_DiscordRuntimeCtx, _PreparedDiscordRequest]:
+    active_secrets: SecretProviderPort = (
+        secret_provider if secret_provider is not None else build_default_secret_registry()
+    )
+    url = _build_channel_messages_url(config, request.channel_id)
+    headers = _build_bot_headers(config, active_secrets)
+    body: DiscordJsonMap = {"content": request.content}
+    if request.reply_to_message_id is not None:
+        body["message_reference"] = {"message_id": request.reply_to_message_id}
+    ctx = _DiscordRuntimeCtx(
+        config=config,
+        state_store=state_store,
+        secret_provider=active_secrets,
+        http_client=http_client,
+        sleep_ms_fn=_default_sleep_ms,
+    )
+    prepared = _PreparedDiscordRequest(
+        method="POST",
+        url=url,
+        headers=headers,
+        json_body=body,
+    )
+    return ctx, prepared
 
 
 @jezz_callable
@@ -558,7 +644,7 @@ async def post_discord_message_idempotent(
     http_client: GuardedAsyncHttpClient | None = None,
     now_epoch_ms: NonNegativeInt | None = None,
 ) -> DiscordMessagePostReceipt:
-    """Execute GATED_WRITE Discord POST with CAS deduplication & stale lease recovery."""
+    """Execute GATED_WRITE Discord POST with pre/post-transmission split & CAS deduplication."""
     valid_ch = _require_allowlisted_channel(config, request.channel_id)
     now_val = _now_ms(now_epoch_ms)
     claimed_ver, dedup = _claim_post_lease(
@@ -571,45 +657,66 @@ async def post_discord_message_idempotent(
         assert dedup is not None
         return dedup
 
-    active_secrets: SecretProviderPort = (
-        secret_provider if secret_provider is not None else build_default_secret_registry()
-    )
-    ctx = _DiscordRuntimeCtx(
-        config=config,
-        state_store=state_store,
-        secret_provider=active_secrets,
-        http_client=http_client,
-        sleep_ms_fn=_default_sleep_ms,
-    )
-    body: DiscordJsonMap = {"content": request.content}
-    if request.reply_to_message_id is not None:
-        body["message_reference"] = {"message_id": request.reply_to_message_id}
-
     try:
-        url = _build_channel_messages_url(config, valid_ch)
-        resp_val = await _dispatch_discord_request(ctx, "POST", url, json_body=body)
+        ctx, prepared = _prepare_discord_post(
+            config,
+            request,
+            state_store,
+            secret_provider,
+            http_client,
+        )
+    except BaseException:
+        _persist_post_outcome(
+            state_store,
+            request.correlation_key,
+            claimed_ver,
+            now_val,
+            _PersistedPostWatermark(
+                status="failed",
+                channel_id=valid_ch,
+                remote_message_id="failed",
+                claimed_at_epoch_ms=now_val,
+            ),
+        )
+        raise
+
+    remote_hint = "ambiguous"
+    try:
+        resp_val = await _dispatch_prepared_discord_request(ctx, prepared)
         raw_id = _extract_non_empty_str(resp_val, "id") if isinstance(resp_val, dict) else None
         if raw_id is None:
             msg = "Discord POST /messages response omitted valid string 'id'."
             raise ValueError(msg)
         remote_id = validate_snowflake_id(raw_id)
+        remote_hint = remote_id
+        published = _PersistedPostWatermark(
+            status="published",
+            channel_id=valid_ch,
+            remote_message_id=remote_id,
+            claimed_at_epoch_ms=now_val,
+        )
+        sealed = state_store.put_state_cas(
+            _POST_WATERMARK_NAMESPACE,
+            request.correlation_key,
+            published.model_dump_json().encode("utf-8"),
+            expected_version=claimed_ver,
+            updated_at_epoch_ms=now_val,
+        )
     except BaseException:
-        _mark_post_failed(state_store, request.correlation_key, valid_ch, claimed_ver, now_val)
+        _persist_post_outcome(
+            state_store,
+            request.correlation_key,
+            claimed_ver,
+            now_val,
+            _PersistedPostWatermark(
+                status="ambiguous",
+                channel_id=valid_ch,
+                remote_message_id=remote_hint,
+                claimed_at_epoch_ms=now_val,
+            ),
+        )
         raise
 
-    published = _PersistedPostWatermark(
-        status="published",
-        channel_id=valid_ch,
-        remote_message_id=remote_id,
-        claimed_at_epoch_ms=now_val,
-    )
-    sealed = state_store.put_state_cas(
-        _POST_WATERMARK_NAMESPACE,
-        request.correlation_key,
-        published.model_dump_json().encode("utf-8"),
-        expected_version=claimed_ver,
-        updated_at_epoch_ms=now_val,
-    )
     return DiscordMessagePostReceipt(
         correlation_key=request.correlation_key,
         channel_id=valid_ch,

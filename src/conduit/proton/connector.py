@@ -174,7 +174,7 @@ _PROTON_CONTRACT: Final = compile_dataset_contract(ProtonMailRecord)
 class _PersistedDraftWatermark(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
-    status: Literal["in_flight", "appended", "failed"]
+    status: Literal["in_flight", "appended", "failed", "ambiguous"]
     draft_id: IdentifierStr
     remote_uid: IdentifierStr
     rfc822_sha256: Sha256HexStr
@@ -430,6 +430,23 @@ def _resolve_proton_transport(
     return LoopbackBridgeImapTransport(config, secrets)
 
 
+def _prepare_proton_draft_transport(
+    config: ProtonBridgeConfig,
+    deps: ProtonRuntimeDeps | None,
+) -> ProtonImapTransportPort:
+    if deps is not None and deps.imap_transport is not None:
+        return deps.imap_transport
+    secrets: SecretProviderPort = (
+        deps.secret_provider
+        if (deps is not None and deps.secret_provider is not None)
+        else build_default_secret_registry()
+    )
+    build_proton_bridge_tls_context(config.bridge_cert_path)
+    secrets.resolve_uri(config.username_ref.uri, reason=_SECRET_AUDIT_REASON)
+    secrets.resolve_uri(config.credential_ref.uri, reason=_SECRET_AUDIT_REASON)
+    return LoopbackBridgeImapTransport(config, secrets)
+
+
 def _inspect_draft_watermark(
     raw_payload: bytes,
     correlation_key: str,
@@ -447,6 +464,13 @@ def _inspect_draft_watermark(
             deduplicated=True,
             cas_version=max(1, version),
         )
+    if wm.status == "ambiguous":
+        msg = (
+            f"Proton Bridge Drafts APPEND for '{correlation_key}' has ambiguous "
+            f"post-transmission outcome (version={version}); automatic retry blocked "
+            "fail-closed (INV-013)."
+        )
+        raise CasConflictError(msg)
     if wm.status == "in_flight" and (now_val - wm.claimed_at_epoch_ms) <= _STALE_IN_FLIGHT_LEASE_MS:
         msg = (
             f"Proton Bridge Drafts APPEND for '{correlation_key}' is already in_flight "
@@ -507,33 +531,39 @@ def _claim_draft_append_lease(
     raise CasConflictError(msg)
 
 
-def _mark_draft_append_failed(
+def _persist_draft_append_outcome(
     state_store: OperationalStatePort,
     correlation_key: str,
-    draft_id: str,
-    rfc822_sha256: Sha256HexStr,
     claimed_ver: int,
     now_val: int,
+    watermark: _PersistedDraftWatermark,
 ) -> None:
-    failed = (
-        _PersistedDraftWatermark(
-            status="failed",
-            draft_id=draft_id,
-            remote_uid="failed",
-            rfc822_sha256=rfc822_sha256,
-            claimed_at_epoch_ms=now_val,
-        )
-        .model_dump_json()
-        .encode("utf-8")
-    )
-    with contextlib.suppress(CasConflictError):
+    encoded = watermark.model_dump_json().encode("utf-8")
+    try:
         state_store.put_state_cas(
             _DRAFT_WATERMARK_NAMESPACE,
             correlation_key,
-            failed,
+            encoded,
             expected_version=claimed_ver,
             updated_at_epoch_ms=now_val,
         )
+    except CasConflictError:
+        if watermark.status != "ambiguous":
+            return
+        existing = state_store.get_state(_DRAFT_WATERMARK_NAMESPACE, correlation_key)
+        if existing is None:
+            return
+        cur = _PersistedDraftWatermark.model_validate_json(existing.payload_bytes.decode("utf-8"))
+        if cur.status == "appended":
+            return
+        with contextlib.suppress(CasConflictError):
+            state_store.put_state_cas(
+                _DRAFT_WATERMARK_NAMESPACE,
+                correlation_key,
+                encoded,
+                expected_version=existing.version,
+                updated_at_epoch_ms=now_val,
+            )
 
 
 @jezz_callable
@@ -546,7 +576,7 @@ def append_proton_draft_idempotent(
     deps: ProtonRuntimeDeps | None = None,
     now_epoch_ms: NonNegativeInt | None = None,
 ) -> ProtonDraftAppendReceipt:
-    """Execute CAS-deduplicated DRAFT_ONLY IMAP APPEND strictly to Proton Bridge 'Drafts'."""
+    """Execute CAS-deduplicated DRAFT_ONLY IMAP APPEND with pre/post-transmission split."""
     _enforce_loopback_and_draft_posture(config, 1)
     rfc822_bytes = build_rfc5322_draft_bytes(draft)
     rfc822_sha = compute_sha256_hex(rfc822_bytes)
@@ -563,34 +593,59 @@ def append_proton_draft_idempotent(
         assert dedup is not None
         return dedup
 
-    transport = _resolve_proton_transport(config, deps)
     try:
-        remote_uid = transport.append_draft_rfc822("Drafts", rfc822_bytes)
+        transport = _prepare_proton_draft_transport(config, deps)
     except BaseException:
-        _mark_draft_append_failed(
+        _persist_draft_append_outcome(
             state_store,
             correlation_key,
-            draft.draft_id,
-            rfc822_sha,
             claimed_ver,
             now_val,
+            _PersistedDraftWatermark(
+                status="failed",
+                draft_id=draft.draft_id,
+                remote_uid="failed",
+                rfc822_sha256=rfc822_sha,
+                claimed_at_epoch_ms=now_val,
+            ),
         )
         raise
 
-    appended = _PersistedDraftWatermark(
-        status="appended",
-        draft_id=draft.draft_id,
-        remote_uid=remote_uid[:128] or "uid_unknown",
-        rfc822_sha256=rfc822_sha,
-        claimed_at_epoch_ms=now_val,
-    )
-    sealed = state_store.put_state_cas(
-        _DRAFT_WATERMARK_NAMESPACE,
-        correlation_key,
-        appended.model_dump_json().encode("utf-8"),
-        expected_version=claimed_ver,
-        updated_at_epoch_ms=now_val,
-    )
+    remote_hint = "ambiguous"
+    try:
+        remote_uid = transport.append_draft_rfc822("Drafts", rfc822_bytes)
+        clean_uid = remote_uid[:128] or "uid_unknown"
+        remote_hint = clean_uid
+        appended = _PersistedDraftWatermark(
+            status="appended",
+            draft_id=draft.draft_id,
+            remote_uid=clean_uid,
+            rfc822_sha256=rfc822_sha,
+            claimed_at_epoch_ms=now_val,
+        )
+        sealed = state_store.put_state_cas(
+            _DRAFT_WATERMARK_NAMESPACE,
+            correlation_key,
+            appended.model_dump_json().encode("utf-8"),
+            expected_version=claimed_ver,
+            updated_at_epoch_ms=now_val,
+        )
+    except BaseException:
+        _persist_draft_append_outcome(
+            state_store,
+            correlation_key,
+            claimed_ver,
+            now_val,
+            _PersistedDraftWatermark(
+                status="ambiguous",
+                draft_id=draft.draft_id,
+                remote_uid=remote_hint,
+                rfc822_sha256=rfc822_sha,
+                claimed_at_epoch_ms=now_val,
+            ),
+        )
+        raise
+
     return ProtonDraftAppendReceipt(
         correlation_key=correlation_key,
         draft_id=draft.draft_id,

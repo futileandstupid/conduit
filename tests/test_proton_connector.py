@@ -5,7 +5,7 @@ import email.message
 import email.policy
 import inspect
 import ssl
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -59,6 +59,7 @@ class _FakeImapState:
     messages: list[tuple[str, bytes]] = field(default_factory=list)
     appended_drafts: list[tuple[str, bytes]] = field(default_factory=list)
     fail_append: bool = False
+    on_append_hook: Callable[[], None] | None = None
 
 
 class _FakeProtonImapTransport:
@@ -80,6 +81,8 @@ class _FakeProtonImapTransport:
             msg = "Simulated Proton Bridge IMAP APPEND disconnect"
             raise OSError(msg)
         self._state.appended_drafts.append((drafts_mailbox, rfc822_bytes))
+        if self._state.on_append_hook is not None:
+            self._state.on_append_hook()
         return f"uid_draft_{len(self._state.appended_drafts)}"
 
 
@@ -335,8 +338,51 @@ async def test_proton_loopback_imap_ingest_draft_append_and_zero_smtp(tmp_path: 
     assert len(imap_state.appended_drafts) == 2
 
 
+def _verify_proton_ambiguous_seal_cas_failure(
+    cfg: ProtonBridgeConfig,
+    spec: ProtonMailDraftSpec,
+    store: LocalSqliteStateStore,
+    imap_state: _FakeImapState,
+    deps: ProtonRuntimeDeps,
+) -> None:
+    def _bump_cas_during_append() -> None:
+        existing = store.get_state("proton_bridge_draft_watermarks", "cas_seal_ambiguous")
+        assert existing is not None
+        store.put_state_cas(
+            "proton_bridge_draft_watermarks",
+            "cas_seal_ambiguous",
+            existing.payload_bytes,
+            expected_version=existing.version,
+            updated_at_epoch_ms=2_500_001,
+        )
+
+    before_count = len(imap_state.appended_drafts)
+    imap_state.on_append_hook = _bump_cas_during_append
+    with pytest.raises(CasConflictError):
+        append_proton_draft_idempotent(
+            cfg,
+            spec,
+            correlation_key="cas_seal_ambiguous",
+            state_store=store,
+            deps=deps,
+            now_epoch_ms=2_500_000,
+        )
+    imap_state.on_append_hook = None
+    assert len(imap_state.appended_drafts) == before_count + 1
+    with pytest.raises(CasConflictError, match="ambiguous"):
+        append_proton_draft_idempotent(
+            cfg,
+            spec,
+            correlation_key="cas_seal_ambiguous",
+            state_store=store,
+            deps=deps,
+            now_epoch_ms=3_900_000,
+        )
+    assert len(imap_state.appended_drafts) == before_count + 1
+
+
 def test_proton_tls_ca_missing_and_stale_lease_recovery(tmp_path: Path) -> None:
-    """Enforce missing CA cert rejection, failure transition, and stale in_flight recovery."""
+    """Enforce pre/post-transmission watermark split, ambiguous lock, & stale lease recovery."""
     missing_cert = ContainedPath.from_parts(tmp_path, "nonexistent_ca.pem")
     with pytest.raises(FileNotFoundError):
         build_proton_bridge_tls_context(missing_cert)
@@ -352,28 +398,52 @@ def test_proton_tls_ca_missing_and_stale_lease_recovery(tmp_path: Path) -> None:
         draft_id="draft_recover_01",
         to_addresses=("colleague@example.org",),
         subject="Lease Recovery Check",
-        body_text="Testing failure rollback and stale lease expiry.",
+        body_text="Testing pre/post-transmission split and stale lease expiry.",
     )
+
+    empty_deps = ProtonRuntimeDeps(secret_provider=EnvVarSecretProvider(environ={}))
+    with pytest.raises(Exception, match="PROTON_BRIDGE"):
+        append_proton_draft_idempotent(
+            cfg,
+            spec,
+            correlation_key="pre_tx_retryable",
+            state_store=store,
+            deps=empty_deps,
+            now_epoch_ms=1_500_000,
+        )
+
     with pytest.raises(OSError, match="Simulated"):
         append_proton_draft_idempotent(
             cfg,
             spec,
-            correlation_key="fail_then_retry",
+            correlation_key="fail_then_ambiguous",
             state_store=store,
             deps=deps,
             now_epoch_ms=2_000_000,
         )
 
     imap_state.fail_append = False
-    retried = append_proton_draft_idempotent(
+    with pytest.raises(CasConflictError, match="ambiguous"):
+        append_proton_draft_idempotent(
+            cfg,
+            spec,
+            correlation_key="fail_then_ambiguous",
+            state_store=store,
+            deps=deps,
+            now_epoch_ms=2_900_000,
+        )
+
+    retried_pre = append_proton_draft_idempotent(
         cfg,
         spec,
-        correlation_key="fail_then_retry",
+        correlation_key="pre_tx_retryable",
         state_store=store,
         deps=deps,
-        now_epoch_ms=2_000_100,
+        now_epoch_ms=1_500_100,
     )
-    assert retried.deduplicated is False
+    assert retried_pre.deduplicated is False
+
+    _verify_proton_ambiguous_seal_cas_failure(cfg, spec, store, imap_state, deps)
 
     active_lease = (
         b'{"status":"in_flight","draft_id":"draft_recover_01",'

@@ -1,0 +1,12 @@
+{
+  "permit_id": "PRM-CONDUIT-06-01-DOMAIN-STYLE",
+  "mandate_id": "MND-CONDUIT-06-01-DOMAIN-STYLE",
+  "head_sha": "a3464a3c67dfdf9f6c210ac630d5ec6758aa4136",
+  "red_attestation_digest": "",
+  "green_test_digest": "sha256:c52503d6a7712b0c6b2ee233b7aa126c3fdb6526f2b56f3a9a2d642ce008e633",
+  "artifact_digest": "sha256:60201dd7ee55cf5f6e87338a04aecdecef8382f2b73bff6481f2752dcc204778",
+  "dossier_relpath": ".jezz/dossiers/PRM-CONDUIT-06-01-DOMAIN-STYLE.json",
+  "contract_obligations_checked": 7,
+  "sealed_at_iso": "2026-12-15T23:36:27Z",
+  "receipt_seal": "sha256:97470e033d7bcd68c74412cbc259f71706306941a6e234f7abb1c3db9c8b5d51"
+}

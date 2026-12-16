@@ -21,7 +21,11 @@ from conduit.discord import (
     post_discord_message_idempotent,
     stage_discord_draft_locally,
 )
-from conduit.domain import MAX_DISCORD_SNOWFLAKE_UINT64, DiscordConnectorConfig
+from conduit.domain import (
+    MAX_DISCORD_SNOWFLAKE_UINT64,
+    MAX_RATE_LIMIT_WAIT_MS,
+    DiscordConnectorConfig,
+)
 
 _GUILD_ID = "1450000000000000001"
 _CHAN_ALLOW = "1450000000000000010"
@@ -359,6 +363,163 @@ async def test_discord_channel_allowlist_oversized_stream_and_stale_lease_recove
         )
         assert recovered.remote_message_id == _MSG_POSTED
         assert recovered.deduplicated is False
+
+
+async def _verify_discord_inf_and_nan_rate_limit_waits(
+    cfg: DiscordConnectorConfig,
+    store: LocalSqliteStateStore,
+) -> None:
+    waits: list[int] = []
+    step = {"idx": 0}
+    cases: tuple[tuple[dict[str, str], bytes], ...] = (
+        ({"Retry-After": "inf"}, b"{}"),
+        ({"Retry-After": "Infinity"}, b"{}"),
+        ({"Retry-After": "1e999"}, b"{}"),
+        ({}, b'{"retry_after": 1e999}'),
+        ({"Retry-After": "NaN"}, b'{"retry_after": -3.0}'),
+        ({"Retry-After": "-inf"}, b""),
+    )
+
+    async def _record_wait(ms: int) -> None:
+        waits.append(ms)
+
+    def _rate_handler(_req: httpx.Request) -> httpx.Response:
+        step["idx"] += 1
+        if step["idx"] % 2 == 1:
+            hdrs, body = cases[(step["idx"] - 1) // 2]
+            return httpx.Response(429, headers=hdrs, content=body)
+        return httpx.Response(200, json=[])
+
+    one_chan_cfg = cfg.model_copy(update={"allowlisted_channel_ids": (_CHAN_ALLOW,)})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_rate_handler)) as client:
+        conn = DiscordConnector(
+            one_chan_cfg,
+            state_store=store,
+            secret_provider=_make_secrets(),
+            http_client=client,
+            sleep_ms_fn=_record_wait,
+        )
+        for _ in cases:
+            assert await conn.ingest_batch(limit=5) == ()
+    assert waits == [
+        MAX_RATE_LIMIT_WAIT_MS,
+        MAX_RATE_LIMIT_WAIT_MS,
+        MAX_RATE_LIMIT_WAIT_MS,
+        MAX_RATE_LIMIT_WAIT_MS,
+        0,
+        0,
+    ]
+
+
+@pytest.mark.asyncio
+async def test_discord_inf_retry_after_clamp_and_ambiguous_post_fail_closed(
+    tmp_path: Path,
+) -> None:
+    """Clamp +inf Retry-After to 60_000ms and block duplicate POST after ambiguous outcomes."""
+    store = LocalSqliteStateStore(ContainedPath.from_parts(tmp_path, "discord_inv013.db"))
+    cfg = _make_discord_config()
+    await _verify_discord_inf_and_nan_rate_limit_waits(cfg, store)
+
+    post_attempts = {"pre": 0, "timeout": 0, "cas": 0}
+
+    def _post_handler(req: httpx.Request) -> httpx.Response:
+        raw_body = req.content.decode("utf-8")
+        if "pre_tx" in raw_body:
+            post_attempts["pre"] += 1
+            return httpx.Response(200, json={"id": _MSG_POSTED})
+        if "timeout_tx" in raw_body:
+            post_attempts["timeout"] += 1
+            raise httpx.ReadTimeout("Simulated mid-POST timeout")
+        post_attempts["cas"] += 1
+        existing = store.get_state("discord_v10_post_watermarks", "cas_seal_fail")
+        assert existing is not None
+        store.put_state_cas(
+            "discord_v10_post_watermarks",
+            "cas_seal_fail",
+            existing.payload_bytes,
+            expected_version=existing.version,
+            updated_at_epoch_ms=1_000_001,
+        )
+        return httpx.Response(200, json={"id": _MSG_POSTED})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_post_handler)) as client:
+        pre_req = DiscordPostRequest(
+            correlation_key="pre_tx_fail",
+            channel_id=_CHAN_ALLOW,
+            content="pre_tx recoverable setup failure",
+        )
+        with pytest.raises(Exception, match="DISCORD_BOT_TOKEN"):
+            await post_discord_message_idempotent(
+                cfg,
+                pre_req,
+                state_store=store,
+                secret_provider=EnvVarSecretProvider(environ={}),
+                http_client=client,
+                now_epoch_ms=1_000_000,
+            )
+        assert post_attempts["pre"] == 0
+        pre_ok = await post_discord_message_idempotent(
+            cfg,
+            pre_req,
+            state_store=store,
+            secret_provider=_make_secrets(),
+            http_client=client,
+            now_epoch_ms=1_000_100,
+        )
+        assert pre_ok.remote_message_id == _MSG_POSTED
+        assert post_attempts["pre"] == 1
+
+        timeout_req = DiscordPostRequest(
+            correlation_key="timeout_ambiguous",
+            channel_id=_CHAN_ALLOW,
+            content="timeout_tx uncertain commit",
+        )
+        with pytest.raises(httpx.ReadTimeout):
+            await post_discord_message_idempotent(
+                cfg,
+                timeout_req,
+                state_store=store,
+                secret_provider=_make_secrets(),
+                http_client=client,
+                now_epoch_ms=1_000_000,
+            )
+        assert post_attempts["timeout"] == 1
+        with pytest.raises(CasConflictError, match="ambiguous"):
+            await post_discord_message_idempotent(
+                cfg,
+                timeout_req,
+                state_store=store,
+                secret_provider=_make_secrets(),
+                http_client=client,
+                now_epoch_ms=1_900_000,
+            )
+        assert post_attempts["timeout"] == 1
+
+        cas_req = DiscordPostRequest(
+            correlation_key="cas_seal_fail",
+            channel_id=_CHAN_ALLOW,
+            content="cas_tx post-200 CAS conflict",
+        )
+        with pytest.raises(CasConflictError):
+            await post_discord_message_idempotent(
+                cfg,
+                cas_req,
+                state_store=store,
+                secret_provider=_make_secrets(),
+                http_client=client,
+                now_epoch_ms=1_000_000,
+            )
+        assert post_attempts["cas"] == 1
+        with pytest.raises(CasConflictError, match="ambiguous"):
+            await post_discord_message_idempotent(
+                cfg,
+                cas_req,
+                state_store=store,
+                secret_provider=_make_secrets(),
+                http_client=client,
+                now_epoch_ms=1_900_000,
+            )
+        assert post_attempts["cas"] == 1
 
 
 @pytest.mark.asyncio

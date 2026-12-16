@@ -1216,7 +1216,7 @@
         "split_discord_snowflake",
         "validate_snowflake_id"
       ],
-      "call_count": 20,
+      "call_count": 19,
       "has_breaker_guard": true,
       "redline_status": "existing"
     },
