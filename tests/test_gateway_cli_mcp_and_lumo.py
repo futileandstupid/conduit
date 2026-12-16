@@ -1,5 +1,6 @@
 """Unit, rollback, MCP annotation, and Hypothesis tests for ``conduit.gateway``."""
 
+import asyncio
 import io
 import shutil
 from collections.abc import Sequence
@@ -18,6 +19,7 @@ from jezz.codes.permits import GateKind
 from jezz.codes.polyglot_ir import InspectedUnit
 from jezz.guards import ContainedPath
 from jezz.secrets import EnvVarSecretProvider
+from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from conduit.discord import DiscordConnector
@@ -382,6 +384,168 @@ def _verify_cli_lumo_bundle_and_escape_rejection(
         deps=cli_deps,
     )
     assert rc_abs == 1
+
+
+def _seed_mcp_autodiscovery_workspace(mcp_ws: Path) -> None:
+    conduit_dir = ContainedPath.from_parts(mcp_ws, ".conduit").resolved_path
+    conduit_dir.mkdir(parents=True, exist_ok=True)
+    ContainedPath.from_parts(mcp_ws, ".conduit/firefox").resolved_path.mkdir(exist_ok=True)
+    ContainedPath.from_parts(mcp_ws, ".conduit/bridge.pem").resolved_path.write_text(
+        _PUBLIC_TEST_CA_PEM,
+        encoding="utf-8",
+    )
+    ContainedPath.from_parts(mcp_ws, ".conduit/connectors.toml").resolved_path.write_text(
+        '[discord]\nguild_id = "1450000000000000001"\nchannels = ["1450000000000000010"]\n',
+        encoding="utf-8",
+    )
+
+
+def _verify_mcp_cli_flag_overrides(
+    tmp_path: Path,
+    captured: list[MCPServer[object]],
+    p_deps: ProtonRuntimeDeps,
+) -> None:
+    custom_dir = ContainedPath.from_parts(tmp_path, "custom_mcp").resolved_path
+    custom_dir.mkdir(parents=True, exist_ok=True)
+    ContainedPath.from_parts(custom_dir, "ff_alt/sub_prof").resolved_path.mkdir(parents=True)
+    ContainedPath.from_parts(custom_dir, "alt_bridge.pem").resolved_path.write_text(
+        _PUBLIC_TEST_CA_PEM,
+        encoding="utf-8",
+    )
+    ContainedPath.from_parts(custom_dir, "custom.toml").resolved_path.write_text(
+        '[firefox]\nroot = "ignored_by_cli"\n[proton]\nport = 1999\n',
+        encoding="utf-8",
+    )
+    out, err = io.StringIO(), io.StringIO()
+    rc = run_conduit_cli(
+        (
+            "mcp",
+            "--root",
+            "custom_mcp",
+            "--posture",
+            "draft_only",
+            "--config",
+            "custom.toml",
+            "--firefox-root",
+            "ff_alt",
+            "--firefox-profile",
+            "sub_prof",
+            "--discord-guild-id",
+            "1450000000000000001",
+            "--discord-channel",
+            "1450000000000000010",
+            "--discord-credential-uri",
+            "env://DISCORD_BOT_TOKEN",
+            "--proton-cert",
+            "alt_bridge.pem",
+            "--proton-port",
+            "1143",
+            "--proton-user-uri",
+            "env://PROTON_BRIDGE_USER",
+            "--proton-credential-uri",
+            "env://PROTON_BRIDGE_PASS",
+        ),
+        stdout=out,
+        stderr=err,
+        workspace_root=tmp_path,
+        deps=ConduitCliDependencies(proton_deps=p_deps),
+    )
+    assert rc == 0, err.getvalue()
+    server = captured[-1]
+    names = {t.name for t in asyncio.run(server.list_tools())}
+    assert {"firefox_search_places", "discord_stage_draft", "proton_create_draft"} <= names
+    asyncio.run(server.call_tool("firefox_search_places", {"query": ""}))
+    asyncio.run(
+        server.call_tool(
+            "conduit_ingest_connector",
+            {"connector_id": "proton_bridge", "limit": 5},
+        )
+    )
+
+
+def _verify_mcp_config_errors_and_injected_precedence(
+    tmp_path: Path,
+    captured: list[MCPServer[object]],
+) -> None:
+    ff_only_dir = ContainedPath.from_parts(tmp_path, "ff_only").resolved_path
+    ff_only_dir.mkdir(exist_ok=True)
+    only_ff = FirefoxConnector(
+        FirefoxConnectorConfig(profile_root=ContainedPath.from_parts(tmp_path, "ff_only"))
+    )
+    rc_inj = run_conduit_cli(
+        ("mcp", "--root", ".", "--posture", "read_only"),
+        stdout=io.StringIO(),
+        stderr=io.StringIO(),
+        workspace_root=tmp_path,
+        deps=ConduitCliDependencies(connectors=(only_ff,)),
+    )
+    assert rc_inj == 0
+    inj_names = {t.name for t in asyncio.run(captured[-1].list_tools())}
+    assert "firefox_search_places" in inj_names
+    assert "discord_read_channel_messages" not in inj_names
+
+    for bad_argv in (
+        ("mcp", "--config", "../escape.toml"),
+        ("mcp", "--config", "nonexistent.toml"),
+        ("mcp", "--discord-guild-id", "1450000000000000001"),
+    ):
+        err = io.StringIO()
+        rc_bad = run_conduit_cli(
+            bad_argv,
+            stdout=io.StringIO(),
+            stderr=err,
+            workspace_root=tmp_path,
+            deps=None,
+        )
+        assert rc_bad == 1
+        assert "conduit error:" in err.getvalue()
+
+
+def test_conduit_mcp_cli_toml_connector_wiring_and_autodiscovery(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify conduit mcp constructs TOML, CLI, and auto-discovered connectors (INV-015)."""
+    captured_servers: list[MCPServer[object]] = []
+
+    async def _capture_stdio(self: MCPServer[object]) -> None:
+        captured_servers.append(self)
+
+    monkeypatch.setattr(MCPServer, "run_stdio_async", _capture_stdio)
+
+    auto_ws = ContainedPath.from_parts(tmp_path, "auto_ws").resolved_path
+    auto_ws.mkdir()
+    _seed_mcp_autodiscovery_workspace(auto_ws)
+
+    out, err = io.StringIO(), io.StringIO()
+    rc = run_conduit_cli(
+        ("mcp", "--root", "auto_ws", "--posture", "draft_only"),
+        stdout=out,
+        stderr=err,
+        workspace_root=tmp_path,
+        deps=None,
+    )
+    assert rc == 0, err.getvalue()
+    assert len(captured_servers) == 1
+    auto_names = {t.name for t in asyncio.run(captured_servers[-1].list_tools())}
+    expected_tools = {
+        "conduit_list_capabilities",
+        "conduit_ingest_connector",
+        "firefox_search_places",
+        "firefox_list_open_tabs",
+        "discord_read_channel_messages",
+        "discord_search_channel_messages",
+        "discord_stage_draft",
+        "proton_list_messages",
+        "proton_search_messages",
+        "proton_create_draft",
+    }
+    assert expected_tools <= auto_names
+    assert "discord_post_message" not in auto_names
+
+    _, p_deps, _ = _setup_gateway_connectors(tmp_path, _GatewayImapState())
+    _verify_mcp_cli_flag_overrides(tmp_path, captured_servers, p_deps)
+    _verify_mcp_config_errors_and_injected_precedence(tmp_path, captured_servers)
 
 
 def _mirror_repo_into_tmp(repo_root: Path, dest_root: Path) -> None:

@@ -178,6 +178,44 @@
       "contract_symbols": [
         "test_sanitize_captured_url_whole_class_query_and_path_redaction"
       ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-08-01-DOMAIN",
+      "title": "Permit 1 — Percent-Decoded Preceding Path Keys & Valueless Secret Query Stripping (INV-014)",
+      "artifact_digest": "f831fac157bd60d645c21a18e1a6a596a4d04c0b893942a72e19ccf8f9235b57",
+      "invariants": [
+        "INV-014 (conduit.domain.sanitization.sanitize_captured_url): _is_secret_path_segment percent-decodes preceding context segments (idx - 1 and idx - 2) via urllib.parse.unquote prior to matching _SINGLE_HOP_SECRET_PATH_KEYS and 'webhooks', and sanitize_captured_url drops any (key, val) query pair where _is_sensitive_query_key(key), _is_sensitive_query_value(key), or _is_sensitive_query_value(val) holds."
+      ],
+      "contract_symbols": [
+        "conduit.domain.sanitization.sanitize_captured_url",
+        "test_sanitize_captured_url_strips_tokens_and_userinfo",
+        "test_sanitize_captured_url_whole_class_query_and_path_redaction",
+        "test_sanitize_captured_url_unquotes_path_context_and_valueless_secret_queries"
+      ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-08-02-GATEWAY",
+      "title": "Permit 2 — Conduit MCP CLI/TOML Connector Wiring & Auto-Discovery (INV-015)",
+      "artifact_digest": "aedeefced522bb53b21973cf7e4ae8e019c9224331def87dcce2fb21191cf3e8",
+      "invariants": [
+        "INV-015 (conduit.gateway.cli.run_conduit_cli): conduit mcp accepts optional --config (defaulting to .conduit/connectors.toml inside mcp_root when present) plus --firefox-root, --firefox-profile, --discord-guild-id, --discord-channel, --discord-credential-uri, --proton-cert, --proton-port, --proton-user-uri, and --proton-credential-uri, and constructs all configured and auto-discovered (.conduit/firefox, .conduit/bridge.pem) connectors via tomllib and ContainedPath whenever deps is None or deps.connectors is empty."
+      ],
+      "contract_symbols": [
+        "conduit.gateway.cli.run_conduit_cli",
+        "test_conduit_cli_dry_run_mcp_annotations_and_lumo_bundle",
+        "test_conduit_mcp_cli_toml_connector_wiring_and_autodiscovery"
+      ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-08-03-SEAL",
+      "title": "Workspace Transactional Blueprint & Dossier Refresh (INV-010)",
+      "artifact_digest": "aedeefced522bb53b21973cf7e4ae8e019c9224331def87dcce2fb21191cf3e8",
+      "invariants": [
+        "INV-010 (test_transactional_sealer_two_file_rollback_and_workspace_seal): seal_conduit_workspace verifies dynamic gates, full-book JBC occupancy, LVS netlist parity, Z3 deductive proofs, and 5-phase PCE dossier audit before transactionally writing blueprint.json and dossier.json."
+      ],
+      "contract_symbols": [
+        "test_transactional_sealer_two_file_rollback_and_workspace_seal"
+      ]
     }
   ],
   "architectural_notes": [],

@@ -1615,7 +1615,7 @@
         "port_symbols": [
           "DiscordConnector"
         ],
-        "call_count": 1,
+        "call_count": 2,
         "has_breaker_guard": true,
         "redline_status": "existing"
       },
@@ -1624,7 +1624,6 @@
         "source_room": "conduit/gateway",
         "target_room": "conduit/domain",
         "port_symbols": [
-          "DiscordConnectorConfig",
           "FirefoxConnectorConfig",
           "ProtonMailDraftSpec"
         ],
@@ -1639,7 +1638,7 @@
         "port_symbols": [
           "FirefoxConnector"
         ],
-        "call_count": 1,
+        "call_count": 2,
         "has_breaker_guard": true,
         "redline_status": "existing"
       },
@@ -2205,10 +2204,10 @@
       "JBC-VRF-006"
     ],
     "exercised_variance_ids": [],
-    "artifact_digest": "136f883af0795a5b10b1a1518f53a95637af2b39938cd9d780d7fcd684f6153f",
+    "artifact_digest": "82c5f7af0f06935b6e09492c10a2303848cc702bef1afc38d509ae9fa6e26288",
     "blueprint_netlist_digest": "sha256:acf49d13982f855b5da95cd440f8f961497a0c0fd83e5b746f7dde02bea7dcef",
-    "smt_proof_digest": "sha256:9919cdc3617847a60eed4b6e9487555e115ca769dd58cee5ef2c0b57676bea6e",
+    "smt_proof_digest": "sha256:403b4794da431c4a75e669d64411c12b159eb1d6aa75f990dac6e2cb9a599f6f",
     "proved_deductive_count": 6,
-    "inspector_seal": "sha256:9efae7943846f4629a64b9a3c31a53a5a16b6f74da909ca3fe2b7115d7fb32d0"
+    "inspector_seal": "sha256:700643a920fa5d1b5a8e1cbc131f18e5e9a3284584136a702505665d0c6f1c35"
   }
 }
