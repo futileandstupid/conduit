@@ -172,6 +172,54 @@ def test_sanitize_captured_url_whole_class_query_and_path_redaction() -> None:
         assert sanitize_captured_url(raw_path_url) == expected_clean
 
 
+def test_sanitize_captured_url_unquotes_path_context_and_valueless_secret_queries() -> None:
+    """Redact percent-encoded path context tokens and strip valueless query secrets (INV-014)."""
+    encoded_paths: tuple[tuple[str, str], ...] = (
+        (
+            "https://auth.example.org/%72eset/rst_val_99",
+            "https://auth.example.org/%72eset/REDACTED",
+        ),
+        (
+            "https://auth.example.org/account/%72eset-password/rp_val_88",
+            "https://auth.example.org/account/%72eset-password/REDACTED",
+        ),
+        (
+            "https://auth.example.org/%76erify/ver_val_77",
+            "https://auth.example.org/%76erify/REDACTED",
+        ),
+        (
+            "https://auth.example.org/%6dagic/mg_val_66",
+            "https://auth.example.org/%6dagic/REDACTED",
+        ),
+        (
+            "https://auth.example.org/login/magic%2dlink/ml_val_55",
+            "https://auth.example.org/login/magic%2dlink/REDACTED",
+        ),
+        (
+            "https://auth.example.org/%20reset%20/rst_trimmed_11",
+            "https://auth.example.org/%20reset%20/REDACTED",
+        ),
+        (
+            "https://discord.com/api/%77ebhooks/1450000000000000001/hook_tok_99?wait=true",
+            "https://discord.com/api/%77ebhooks/1450000000000000001/REDACTED?wait=true",
+        ),
+        (
+            "https://hooks.example.org/%57ebhooks/98765/hook_tok_123/slack",
+            "https://hooks.example.org/%57ebhooks/98765/REDACTED/slack",
+        ),
+    )
+    for raw_url, expected_clean in encoded_paths:
+        assert sanitize_captured_url(raw_url) == expected_clean
+
+    for tok in _synthetic_prefixed_tokens():
+        assert sanitize_captured_url(f"https://example.org/cb?{tok}") == "https://example.org/cb"
+        mixed = f"https://example.org/cb?keep=yes&{tok};sort=asc"
+        assert sanitize_captured_url(mixed) == "https://example.org/cb?keep=yes&sort=asc"
+
+    bearer_bare = "https://example.org/cb?Bearer%20synthetic_val&ok=1"
+    assert sanitize_captured_url(bearer_bare) == "https://example.org/cb?ok=1"
+
+
 def test_sanitize_captured_url_handles_ipv6_and_rejects_unsafe_schemes() -> None:
     """Preserve bracketed IPv6 hosts while rejecting non-HTTP(S) schemes and malformed URLs."""
     ipv6_clean = sanitize_captured_url(
@@ -219,6 +267,46 @@ def test_sanitize_captured_url_property_never_leaks_sensitive_params(
     assert "user_a" not in sanitized
     assert "secret_pw" not in sanitized
     assert "#" not in sanitized
+
+
+@given(
+    context_key=st.sampled_from(
+        ("reset", "reset-password", "verify", "magic", "magic-link", "webhooks")
+    ),
+    upper_hex=st.booleans(),
+    valueless_tok=st.sampled_from(_synthetic_prefixed_tokens()),
+    delim=st.sampled_from(("&", ";")),
+    secret_seg=st.text(
+        alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-",
+        min_size=8,
+        max_size=28,
+    ),
+    safe_val=st.integers(min_value=1, max_value=9999),
+)
+def test_sanitize_captured_url_property_encoded_context_and_valueless_tokens(
+    context_key: str,
+    upper_hex: bool,
+    valueless_tok: str,
+    delim: str,
+    secret_seg: str,
+    safe_val: int,
+) -> None:
+    """Property: percent-encoded path context keys and bare query secrets never leak (INV-014)."""
+    hex_code = f"{ord(context_key[0]):02X}" if upper_hex else f"{ord(context_key[0]):02x}"
+    enc_key = f"%{hex_code}{context_key[1:]}"
+    path_part = (
+        f"/{enc_key}/12345/{secret_seg}"
+        if context_key == "webhooks"
+        else f"/{enc_key}/{secret_seg}"
+    )
+    expected_path = (
+        f"/{enc_key}/12345/REDACTED" if context_key == "webhooks" else f"/{enc_key}/REDACTED"
+    )
+    raw = f"https://example.org{path_part}?{valueless_tok}{delim}page={safe_val}"
+    sanitized = sanitize_captured_url(raw)
+    assert sanitized == f"https://example.org{expected_path}?page={safe_val}"
+    assert secret_seg not in sanitized
+    assert valueless_tok not in sanitized
 
 
 @given(

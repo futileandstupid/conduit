@@ -171,6 +171,14 @@ def _is_sensitive_query_value(raw_value: str) -> bool:
     return _JWT_TOKEN_RE.match(lstripped) is not None
 
 
+def _is_sensitive_query_pair(key: str, val: str) -> bool:
+    return (
+        _is_sensitive_query_key(key)
+        or _is_sensitive_query_value(key)
+        or _is_sensitive_query_value(val)
+    )
+
+
 def _is_secret_path_segment(
     raw_segments: list[str],
     idx: int,
@@ -184,9 +192,14 @@ def _is_secret_path_segment(
         or _PATH_SECRET_TOKEN_RE.match(unquoted) is not None
     ):
         return True
-    if idx >= 1 and raw_segments[idx - 1].lower() in _SINGLE_HOP_SECRET_PATH_KEYS:
-        return True
-    return idx >= 2 and raw_segments[idx - 2].lower() == "webhooks" and bool(raw_segments[idx - 1])
+    if idx >= 1:
+        prev_one = urllib.parse.unquote(raw_segments[idx - 1]).strip().lower()
+        if prev_one in _SINGLE_HOP_SECRET_PATH_KEYS:
+            return True
+    if idx >= 2:
+        prev_two = urllib.parse.unquote(raw_segments[idx - 2]).strip().lower()
+        return prev_two == "webhooks" and bool(raw_segments[idx - 1])
+    return False
 
 
 def _sanitize_url_path(raw_path: str) -> str:
@@ -217,7 +230,7 @@ def _format_clean_netloc(parts: urllib.parse.SplitResult, raw_label: str) -> str
 @jezz_callable
 @icontract.ensure(lambda result: len(result) >= 8)
 def sanitize_captured_url(raw_url: BoundedText) -> SanitizedUrlStr:
-    """Strip userinfo, fragments, secret path segments, & sensitive query params (INV-003/011)."""
+    """Strip userinfo, fragments, secret path tokens, & sensitive query params (INV-014)."""
     cleaned = raw_url.strip()
     preview_label = cleaned[:48]
     if not cleaned or _has_ascii_ws_or_control(cleaned):
@@ -234,7 +247,7 @@ def sanitize_captured_url(raw_url: BoundedText) -> SanitizedUrlStr:
     safe_pairs = [
         (key, val)
         for key, val in urllib.parse.parse_qsl(normalized_query, keep_blank_values=True)
-        if not _is_sensitive_query_key(key) and not _is_sensitive_query_value(val)
+        if not _is_sensitive_query_pair(key, val)
     ]
     clean_query = urllib.parse.urlencode(safe_pairs, doseq=True)
     rebuilt = urllib.parse.urlunsplit((scheme, netloc, clean_path, clean_query, ""))

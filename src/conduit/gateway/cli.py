@@ -5,6 +5,7 @@ import asyncio
 import concurrent.futures
 import io
 import sys
+import tomllib
 from collections.abc import Coroutine, Sequence
 from pathlib import Path
 from typing import Annotated, Final
@@ -28,9 +29,11 @@ from jezz.guards import (
     IdentifierStr,
     InstanceGuard,
     NonNegativeInt,
+    ShortText,
     jezz_callable,
+    read_bounded_text,
 )
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import AliasChoices, BaseModel, Field, ValidationError
 
 from conduit.discord import DiscordConnector
 from conduit.domain import (
@@ -59,6 +62,76 @@ type GuardedConnector = Annotated[ConnectorPort, InstanceGuard(ConnectorPort)]
 type BoundedCliTimeoutSec = Annotated[FiniteFloat, Field(gt=0.0, le=120.0)]
 
 _CLI_CORO_TIMEOUT_SEC: Final[float] = 120.0
+_DEFAULT_MCP_CONFIG_REL: Final[str] = ".conduit/connectors.toml"
+_AUTO_FIREFOX_REL: Final[str] = ".conduit/firefox"
+_AUTO_PROTON_CERT_REL: Final[str] = ".conduit/bridge.pem"
+_DEFAULT_DISCORD_CRED_URI: Final[str] = "env://DISCORD_BOT_TOKEN"
+_DEFAULT_PROTON_PORT: Final[int] = 1143
+_DEFAULT_PROTON_USER_URI: Final[str] = "env://PROTON_BRIDGE_USER"
+_DEFAULT_PROTON_CRED_URI: Final[str] = "env://PROTON_BRIDGE_PASS"
+
+
+class _FirefoxTomlSection(BaseModel):
+    model_config = STRICT_FROZEN_CONFIG
+
+    root: ShortText | None = Field(
+        default=None,
+        validation_alias=AliasChoices("root", "profile_root"),
+    )
+    profile: IdentifierStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("profile", "profile_subpath"),
+    )
+    profile_name: IdentifierStr | None = None
+
+
+class _DiscordTomlSection(BaseModel):
+    model_config = STRICT_FROZEN_CONFIG
+
+    guild_id: ShortText | None = None
+    channels: Annotated[
+        tuple[ShortText, ...],
+        WIRE_TUPLE_VALIDATOR,
+        Field(max_length=128),
+    ] = Field(
+        default=(),
+        validation_alias=AliasChoices("channels", "channel_ids", "allowlisted_channel_ids"),
+    )
+    credential_uri: ShortText | None = Field(
+        default=None,
+        validation_alias=AliasChoices("credential_uri", "credential_ref"),
+    )
+    timeout_sec: NonNegativeInt = 15
+
+
+class _ProtonTomlSection(BaseModel):
+    model_config = STRICT_FROZEN_CONFIG
+
+    cert: ShortText | None = Field(
+        default=None,
+        validation_alias=AliasChoices("cert", "bridge_cert", "bridge_cert_path"),
+    )
+    port: NonNegativeInt | None = None
+    user_uri: ShortText | None = Field(
+        default=None,
+        validation_alias=AliasChoices("user_uri", "username_uri", "username_ref"),
+    )
+    credential_uri: ShortText | None = Field(
+        default=None,
+        validation_alias=AliasChoices("credential_uri", "credential_ref"),
+    )
+    timeout_sec: NonNegativeInt = 15
+
+
+class _McpConnectorsToml(BaseModel):
+    model_config = STRICT_FROZEN_CONFIG
+
+    firefox: _FirefoxTomlSection = Field(default_factory=_FirefoxTomlSection)
+    discord: _DiscordTomlSection = Field(default_factory=_DiscordTomlSection)
+    proton: _ProtonTomlSection = Field(
+        default_factory=_ProtonTomlSection,
+        validation_alias=AliasChoices("proton", "proton_bridge"),
+    )
 
 
 class ConduitCliDependencies(BaseModel):
@@ -133,6 +206,40 @@ def _run_coro_sync[T](
         pool.shutdown(wait=False, cancel_futures=True)
 
 
+def _coalesce_str(primary: object, secondary: str | None, fallback: str) -> str:
+    if primary is not None:
+        return str(primary)
+    return secondary if secondary is not None else fallback
+
+
+def _coalesce_port(primary: object, secondary: int | None) -> int:
+    if isinstance(primary, int):
+        return max(0, primary)
+    return max(0, secondary) if secondary is not None else _DEFAULT_PROTON_PORT
+
+
+def _add_shared_connector_flags(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--firefox-root", dest="firefox_root", default=None)
+    parser.add_argument("--firefox-profile", dest="firefox_profile", default=None)
+    parser.add_argument("--discord-guild-id", dest="discord_guild_id", default=None)
+    parser.add_argument(
+        "--discord-channel",
+        "--discord-channel-id",
+        dest="discord_channels",
+        action="append",
+        default=None,
+    )
+    parser.add_argument("--discord-credential-uri", dest="discord_credential_uri", default=None)
+    parser.add_argument("--proton-cert", dest="proton_cert", default=None)
+    parser.add_argument("--proton-port", dest="proton_port", type=int, default=None)
+    parser.add_argument("--proton-user-uri", dest="proton_user_uri", default=None)
+    parser.add_argument(
+        "--proton-credential-uri",
+        dest="proton_credential_uri",
+        default=None,
+    )
+
+
 def _add_ingest_and_draft_parsers(
     sub: argparse._SubParsersAction[argparse.ArgumentParser],
 ) -> None:
@@ -144,32 +251,7 @@ def _add_ingest_and_draft_parsers(
         default="firefox",
     )
     p_ing.add_argument("--limit", dest="limit", type=int, default=25)
-    p_ing.add_argument("--firefox-root", dest="firefox_root", default=None)
-    p_ing.add_argument("--firefox-profile", dest="firefox_profile", default=None)
-    p_ing.add_argument("--discord-guild-id", dest="discord_guild_id", default=None)
-    p_ing.add_argument(
-        "--discord-channel-id",
-        dest="discord_channels",
-        action="append",
-        default=None,
-    )
-    p_ing.add_argument(
-        "--discord-credential-uri",
-        dest="discord_credential_uri",
-        default="env://DISCORD_BOT_TOKEN",
-    )
-    p_ing.add_argument("--proton-cert", dest="proton_cert", default=None)
-    p_ing.add_argument("--proton-port", dest="proton_port", type=int, default=1143)
-    p_ing.add_argument(
-        "--proton-user-uri",
-        dest="proton_user_uri",
-        default="env://PROTON_BRIDGE_USER",
-    )
-    p_ing.add_argument(
-        "--proton-credential-uri",
-        dest="proton_credential_uri",
-        default="env://PROTON_BRIDGE_PASS",
-    )
+    _add_shared_connector_flags(p_ing)
 
     p_draft = sub.add_parser("draft-mail", help="Preview or append Proton Bridge Drafts message.")
     p_draft.add_argument("--draft-id", dest="draft_id", default="draft_cli_01")
@@ -179,16 +261,16 @@ def _add_ingest_and_draft_parsers(
     p_draft.add_argument("--subject", dest="subject", required=True)
     p_draft.add_argument("--body", dest="body_text", required=True)
     p_draft.add_argument("--bridge-cert", dest="bridge_cert", required=True)
-    p_draft.add_argument("--port", dest="port", type=int, default=1143)
+    p_draft.add_argument("--port", dest="port", type=int, default=_DEFAULT_PROTON_PORT)
     p_draft.add_argument(
         "--username-uri",
         dest="username_uri",
-        default="env://PROTON_BRIDGE_USER",
+        default=_DEFAULT_PROTON_USER_URI,
     )
     p_draft.add_argument(
         "--credential-uri",
         dest="credential_uri",
-        default="env://PROTON_BRIDGE_PASS",
+        default=_DEFAULT_PROTON_CRED_URI,
     )
     p_draft.add_argument("--apply", action="store_true", default=False)
 
@@ -204,6 +286,8 @@ def _add_mcp_lumo_seal_parsers(
         choices=("read_only", "draft_only"),
         default="draft_only",
     )
+    p_mcp.add_argument("--config", dest="config_path", default=None)
+    _add_shared_connector_flags(p_mcp)
 
     p_lumo = sub.add_parser("lumo-bundle", help="Export Proton Lumo Desktop MCP + Skill bundle.")
     p_lumo.add_argument(
@@ -243,6 +327,96 @@ def _resolve_coro_timeout(deps: ConduitCliDependencies | None) -> float:
     return deps.cli_timeout_sec if deps is not None else _CLI_CORO_TIMEOUT_SEC
 
 
+def _load_mcp_toml_config(mcp_root: Path, config_rel: str | None) -> _McpConnectorsToml:
+    if config_rel is not None:
+        cfg_cp = ContainedPath.from_parts(mcp_root, config_rel)
+        if not cfg_cp.resolved_path.is_file():
+            msg = f"MCP connector config '{cfg_cp.relative_posix}' does not exist."
+            raise FileNotFoundError(msg)
+        return _McpConnectorsToml.model_validate(tomllib.loads(read_bounded_text(cfg_cp)))
+    default_cp = ContainedPath.from_parts(mcp_root, _DEFAULT_MCP_CONFIG_REL)
+    if not default_cp.resolved_path.is_file():
+        return _McpConnectorsToml()
+    return _McpConnectorsToml.model_validate(tomllib.loads(read_bounded_text(default_cp)))
+
+
+def _resolve_mcp_firefox_anchor(
+    args: argparse.Namespace,
+    mcp_root: Path,
+    cfg: _FirefoxTomlSection,
+) -> ContainedPath | None:
+    ff_rel = str(args.firefox_root) if args.firefox_root is not None else cfg.root
+    if ff_rel is not None:
+        return ContainedPath.from_parts(mcp_root, ff_rel)
+    auto_cp = ContainedPath.from_parts(mcp_root, _AUTO_FIREFOX_REL)
+    return auto_cp if auto_cp.resolved_path.is_dir() else None
+
+
+def _resolve_mcp_discord_config(
+    args: argparse.Namespace,
+    cfg: _DiscordTomlSection,
+) -> DiscordConnectorConfig | None:
+    guild = str(args.discord_guild_id) if args.discord_guild_id is not None else cfg.guild_id
+    channels = (
+        tuple(str(c) for c in args.discord_channels) if args.discord_channels else cfg.channels
+    )
+    if guild is None and not channels:
+        return None
+    if guild is None or not channels:
+        msg = "Discord MCP configuration requires both guild_id and at least one channel."
+        raise ValueError(msg)
+    cred_uri = _coalesce_str(
+        args.discord_credential_uri,
+        cfg.credential_uri,
+        _DEFAULT_DISCORD_CRED_URI,
+    )
+    return DiscordConnectorConfig.from_unclamped(
+        guild_id=guild,
+        allowlisted_channel_ids=channels,
+        credential_ref=parse_credential_vault_uri(cred_uri),
+        timeout_sec=cfg.timeout_sec,
+    )
+
+
+def _resolve_mcp_proton_cert(
+    args: argparse.Namespace,
+    mcp_root: Path,
+    cfg: _ProtonTomlSection,
+) -> ContainedPath | None:
+    cert_rel = str(args.proton_cert) if args.proton_cert is not None else cfg.cert
+    if cert_rel is not None:
+        return ContainedPath.from_parts(mcp_root, cert_rel)
+    auto_cp = ContainedPath.from_parts(mcp_root, _AUTO_PROTON_CERT_REL)
+    return auto_cp if auto_cp.resolved_path.is_file() else None
+
+
+def _build_mcp_proton(
+    args: argparse.Namespace,
+    cert_cp: ContainedPath,
+    cfg: _ProtonTomlSection,
+    store: OperationalStatePort,
+    deps: ConduitCliDependencies | None,
+) -> ProtonBridgeConnector:
+    user_uri = _coalesce_str(args.proton_user_uri, cfg.user_uri, _DEFAULT_PROTON_USER_URI)
+    cred_uri = _coalesce_str(
+        args.proton_credential_uri,
+        cfg.credential_uri,
+        _DEFAULT_PROTON_CRED_URI,
+    )
+    p_cfg = ProtonBridgeConfig.from_unclamped(
+        bridge_cert_path=cert_cp,
+        username_ref=parse_credential_vault_uri(user_uri),
+        credential_ref=parse_credential_vault_uri(cred_uri),
+        port=_coalesce_port(args.proton_port, cfg.port),
+        timeout_sec=cfg.timeout_sec,
+    )
+    return ProtonBridgeConnector(
+        p_cfg,
+        state_store=store,
+        deps=(deps.proton_deps if deps is not None else None),
+    )
+
+
 def _build_on_demand_connector(
     args: argparse.Namespace,
     root: Path,
@@ -256,27 +430,14 @@ def _build_on_demand_connector(
             FirefoxConnectorConfig(profile_root=ff_anchor, profile_subpath=rel_prof)
         )
     store = _resolve_state_store(root, deps)
-    if target_id == "discord" and args.discord_guild_id is not None and args.discord_channels:
-        d_cfg = DiscordConnectorConfig(
-            guild_id=str(args.discord_guild_id),
-            allowlisted_channel_ids=tuple(str(c) for c in args.discord_channels),
-            credential_ref=parse_credential_vault_uri(str(args.discord_credential_uri)),
-        )
-        sec = deps.proton_deps.secret_provider if (deps and deps.proton_deps) else None
-        return DiscordConnector(d_cfg, state_store=store, secret_provider=sec)
+    if target_id == "discord":
+        d_cfg = _resolve_mcp_discord_config(args, _DiscordTomlSection())
+        if d_cfg is not None:
+            sec = deps.proton_deps.secret_provider if (deps and deps.proton_deps) else None
+            return DiscordConnector(d_cfg, state_store=store, secret_provider=sec)
     if target_id == "proton_bridge" and args.proton_cert is not None:
         cert_cp = ContainedPath.from_parts(root, str(args.proton_cert))
-        p_cfg = ProtonBridgeConfig.from_unclamped(
-            bridge_cert_path=cert_cp,
-            username_ref=parse_credential_vault_uri(str(args.proton_user_uri)),
-            credential_ref=parse_credential_vault_uri(str(args.proton_credential_uri)),
-            port=max(0, int(args.proton_port)),
-        )
-        return ProtonBridgeConnector(
-            p_cfg,
-            state_store=store,
-            deps=(deps.proton_deps if deps is not None else None),
-        )
+        return _build_mcp_proton(args, cert_cp, _ProtonTomlSection(), store, deps)
     msg = f"Connector '{target_id}' requires explicit flags or injected dependencies."
     raise ValueError(msg)
 
@@ -292,6 +453,44 @@ def _resolve_cli_connector(
             if candidate.connector_id == target_id:
                 return candidate
     return _build_on_demand_connector(args, root, deps)
+
+
+def _resolve_mcp_connectors(
+    args: argparse.Namespace,
+    mcp_root: Path,
+    deps: ConduitCliDependencies | None,
+) -> tuple[ConnectorPort, ...]:
+    if deps is not None and deps.connectors:
+        return deps.connectors
+    toml_cfg = _load_mcp_toml_config(mcp_root, args.config_path)
+    built: list[ConnectorPort] = []
+    ff_anchor = _resolve_mcp_firefox_anchor(args, mcp_root, toml_cfg.firefox)
+    if ff_anchor is not None:
+        rel_prof = (
+            str(args.firefox_profile)
+            if args.firefox_profile is not None
+            else toml_cfg.firefox.profile
+        )
+        built.append(
+            FirefoxConnector(
+                FirefoxConnectorConfig(
+                    profile_root=ff_anchor,
+                    profile_subpath=rel_prof,
+                    profile_name=toml_cfg.firefox.profile_name,
+                )
+            )
+        )
+    d_cfg = _resolve_mcp_discord_config(args, toml_cfg.discord)
+    p_cert = _resolve_mcp_proton_cert(args, mcp_root, toml_cfg.proton)
+    if d_cfg is None and p_cert is None:
+        return tuple(built)
+    store = _resolve_state_store(mcp_root, deps)
+    if d_cfg is not None:
+        sec = deps.proton_deps.secret_provider if (deps and deps.proton_deps) else None
+        built.append(DiscordConnector(d_cfg, state_store=store, secret_provider=sec))
+    if p_cert is not None:
+        built.append(_build_mcp_proton(args, p_cert, toml_cfg.proton, store, deps))
+    return tuple(built)
 
 
 def _handle_ingest(
@@ -398,9 +597,10 @@ def _dispatch_cli(
             if args.mcp_root is not None
             else root
         )
+        connectors = _resolve_mcp_connectors(args, mcp_root, deps)
         run_conduit_mcp_stdio(
             workspace_root=mcp_root,
-            connectors=(deps.connectors if deps is not None else ()),
+            connectors=connectors,
             session_ceiling=MutationPosture(str(args.posture)),
         )
         return 0

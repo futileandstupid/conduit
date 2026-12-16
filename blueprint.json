@@ -1238,7 +1238,7 @@
       "port_symbols": [
         "DiscordConnector"
       ],
-      "call_count": 1,
+      "call_count": 2,
       "has_breaker_guard": true,
       "redline_status": "existing"
     },
@@ -1247,7 +1247,6 @@
       "source_room": "conduit/gateway",
       "target_room": "conduit/domain",
       "port_symbols": [
-        "DiscordConnectorConfig",
         "FirefoxConnectorConfig",
         "ProtonMailDraftSpec"
       ],
@@ -1262,7 +1261,7 @@
       "port_symbols": [
         "FirefoxConnector"
       ],
-      "call_count": 1,
+      "call_count": 2,
       "has_breaker_guard": true,
       "redline_status": "existing"
     },

@@ -1,0 +1,12 @@
+{
+  "permit_id": "PRM-CONDUIT-08-02-GATEWAY",
+  "mandate_id": "MND-CONDUIT-08-02-GATEWAY",
+  "head_sha": "021086dc091ab760bc78e31434cd8cbdf4c1e519",
+  "red_attestation_digest": "sha256:e2a09397cb248d6cc8c2b0c0c392bea740ed6c955219e26e988b1077b46d0b41",
+  "green_test_digest": "sha256:03220f4c690c691756b58ce5058cb78f238f0d51fab81dd721ca377d4ad3f811",
+  "artifact_digest": "sha256:aedeefced522bb53b21973cf7e4ae8e019c9224331def87dcce2fb21191cf3e8",
+  "dossier_relpath": ".jezz/dossiers/PRM-CONDUIT-08-02-GATEWAY.json",
+  "contract_obligations_checked": 9,
+  "sealed_at_iso": "2026-12-16T00:37:55Z",
+  "receipt_seal": "sha256:668b17be16a71fd3011ab92939d803575f849016ec22dda20c2ab03edd9c099b"
+}
