@@ -1,7 +1,7 @@
 {
   "charter_id": "CHR-CONDUIT-01",
   "title": "Conduit Core Personal and Community Context Connectors (Firefox, Discord, Proton Bridge, and Proton Lumo)",
-  "vision": "Dual-plane Firefox profile/session, Discord REST v10, and 127.0.0.1 Proton Bridge IMAP/Drafts connectors plus Proton Lumo Desktop stdio MCP and Skill bundle integration.",
+  "vision": "Dual-plane Firefox profile/session, Discord REST v10, and 127.0.0.1 Proton Bridge IMAP/Drafts connectors plus Proton Lumo Desktop stdio MCP, Skill bundle integration, and declarative BedrockManifest AWS DynamoDB/S3 gateway runtime.",
   "reality_probe": {
     "detected_manifests": [
       "pyproject.toml"
@@ -9,7 +9,7 @@
     "detected_languages": [
       "python"
     ],
-    "existing_prod_modules": 5,
+    "existing_prod_modules": 17,
     "declared_dependencies": [
       "alloy",
       "augur",
@@ -30,7 +30,7 @@
     "missing_binaries": [],
     "verified_packages": [],
     "missing_packages": [],
-    "evidence_digest": "sha256:9b2291b3f445b05f802c861e59d33a0e597122960982bfb682f541809741708f"
+    "evidence_digest": "sha256:984ec2fd02843be44d01e8a4b4c855ac6b0dd49d8c8a4a40f11e80ed207269fd"
   },
   "detected_triggers": [
     "constrained_domain",
@@ -40,9 +40,9 @@
   "resolutions": [
     {
       "axis": "domain_ontology",
-      "summary": "Z3-proved Proton posture, port, timeout, rate-limit, and 64-bit Snowflake kernels, query-secret URL sanitizer, read-only Firefox places.sqlite snapshot and bounded mozLz40 decoder, Discord REST v10 Snowflake CAS watermarks, and loopback Proton Bridge IMAP APPEND.",
+      "summary": "Z3-proved Proton posture, port, timeout, rate-limit, and 64-bit Snowflake kernels, query-secret URL sanitizer, read-only Firefox places.sqlite snapshot and bounded mozLz40 decoder, Discord REST v10 Snowflake CAS watermarks, loopback Proton Bridge IMAP APPEND, and BedrockManifest AWS DynamoDB/S3 runtime port binding.",
       "decided_constraints": [
-        "Z3-proved Proton posture, port, timeout, rate-limit, and 64-bit Snowflake kernels, query-secret URL sanitizer, read-only Firefox places.sqlite snapshot and bounded mozLz40 decoder, Discord REST v10 Snowflake CAS watermarks, and loopback Proton Bridge IMAP APPEND."
+        "Z3-proved Proton posture, port, timeout, rate-limit, and 64-bit Snowflake kernels, query-secret URL sanitizer, read-only Firefox places.sqlite snapshot and bounded mozLz40 decoder, Discord REST v10 Snowflake CAS watermarks, loopback Proton Bridge IMAP APPEND, and BedrockManifest AWS DynamoDB/S3 runtime port binding."
       ]
     },
     {
@@ -54,9 +54,9 @@
     },
     {
       "axis": "scope_and_exclusions",
-      "summary": "Five sequential mandate slices (domain, firefox, discord, proton, gateway) inside src/conduit/ pinned to jezz@v0.9.3, bedrock@v0.1.0, alloy@v0.1.0, and augur@v0.1.0.",
+      "summary": "Five core compartment slices (domain, firefox, discord, proton, gateway) plus v0.2.0 BedrockManifest AWS DynamoDB/S3 gateway wiring (#11) inside src/conduit/ pinned to jezz@v0.9.3, bedrock@v0.1.0, alloy@v0.1.0, and augur@v0.2.0.",
       "decided_constraints": [
-        "Five sequential mandate slices (domain, firefox, discord, proton, gateway) inside src/conduit/ pinned to jezz@v0.9.3, bedrock@v0.1.0, alloy@v0.1.0, and augur@v0.1.0."
+        "Five core compartment slices (domain, firefox, discord, proton, gateway) plus v0.2.0 BedrockManifest AWS DynamoDB/S3 gateway wiring (#11) inside src/conduit/ pinned to jezz@v0.9.3, bedrock@v0.1.0, alloy@v0.1.0, and augur@v0.2.0."
       ]
     }
   ],
@@ -339,23 +339,81 @@
         "Surfacing GATED_WRITE Discord posting tools over default Proton Lumo or Antigravity stdio MCP."
       ],
       "open_ambiguities": []
+    },
+    {
+      "mandate_id": "MND-CONDUIT-06-BEDROCK-AWS",
+      "title": "Issue #11 — BedrockManifest AWS State/Lake Gateway Wiring and augur@v0.2.0 Convergence",
+      "objective": "Wire declarative BedrockManifest AWS DynamoDB/S3 runtime port resolution across conduit ingest, draft-mail, and mcp with offline .conduit fallback, add conduit ingest --persist RFC 8785 JCS archival and monotonic CAS watermarks, and pin augur@v0.2.0 for v0.2.0 release.",
+      "invariants": [
+        {
+          "invariant_id": "INV-016",
+          "statement": "Conduit gateway runtime port resolution (INV-CONDUIT-BDK-001) resolves optional --bedrock-manifest and .conduit/connectors.toml [bedrock].manifest via ContainedPath with CLI flag precedence, binds offline .conduit/lake and .conduit/state.db defaults without LanceDB when omitted, binds S3ArtifactLake and DynamoOperationalStateStore when supplied, and archives RFC 8785 JCS ValidatedCoreEnvelope batches with monotonic CAS watermarks on conduit ingest --persist.",
+          "verification_symbol": "conduit.gateway.bedrock_runtime.resolve_conduit_bedrock_ports"
+        },
+        {
+          "invariant_id": "INV-017",
+          "statement": "Conduit v0.2.0 (INV-CONDUIT-BDK-002) pins futileandstupid/augur@v0.2.0 across pyproject.toml and uv.lock, reuses augur.gateway.resolve_contained_manifest_path, bumps MCP _SERVER_VERSION to 0.2.0, retains zero smtplib or outbound SMTP primitives, and seals blueprint.json and dossier.json with zero unwaived JBC v1.3 violations.",
+          "verification_symbol": "conduit.gateway.cli.run_conduit_cli"
+        }
+      ],
+      "write_scopes": [
+        {
+          "scope_id": "scope_conduit_gateway_v2",
+          "owned_files": [
+            "blueprint.json",
+            "dossier.json",
+            "pyproject.toml",
+            "src/conduit/gateway/__init__.py",
+            "src/conduit/gateway/bedrock_runtime.py",
+            "src/conduit/gateway/cli.py",
+            "src/conduit/gateway/mcp_server.py",
+            "src/conduit/gateway/sealer.py",
+            "uv.lock"
+          ],
+          "contract_symbols": [
+            "conduit.gateway.bedrock_runtime.resolve_conduit_bedrock_ports",
+            "conduit.gateway.cli.run_conduit_cli",
+            "conduit.gateway.mcp_server.build_conduit_mcp_server",
+            "conduit.gateway.sealer.seal_conduit_workspace"
+          ],
+          "depends_on": []
+        },
+        {
+          "scope_id": "scope_conduit_gateway_v2_tests",
+          "owned_files": [
+            "tests/test_gateway_cli_mcp_and_lumo.py"
+          ],
+          "contract_symbols": [
+            "test_conduit_bedrock_manifest_aws_ports_and_ingest_persist"
+          ],
+          "depends_on": [
+            "scope_conduit_gateway_v2"
+          ]
+        }
+      ],
+      "required_dependencies": [],
+      "consultation_targets": [],
+      "out_of_scope": [
+        "Outbound smtplib or SMTP mail transmission and LanceDB initialization inside conduit."
+      ],
+      "open_ambiguities": []
     }
   ],
   "mandate_dependencies": [],
   "lot_line_assessments": [
     {
       "mandate_id": "MND-CONDUIT-01-DOMAIN",
-      "disposition": "workspace_compartment",
-      "existing_prod_modules": 5,
-      "projected_package_modules": 5,
+      "disposition": "in_package",
+      "existing_prod_modules": 17,
+      "projected_package_modules": 17,
       "max_package_modules": 100,
       "exceeds_package_ceiling": false,
       "projected_compartment_modules": 4,
       "max_compartment_modules": 35,
       "exceeds_compartment_ceiling": false,
-      "inbound_core_importers": 0,
-      "is_zero_fan_in_satellite": true,
-      "public_api_sufficient": true,
+      "inbound_core_importers": 5,
+      "is_zero_fan_in_satellite": false,
+      "public_api_sufficient": false,
       "net_new_runtime_deps": [],
       "baseline_triggers": [
         "constrained_domain",
@@ -372,21 +430,21 @@
       "escalated_triggers": [
         "sensitive_context"
       ],
-      "rationale": "Zero-fan-in consumer capability introduces CRP dependency/trigger shear (deps=[], triggers=['sensitive_context']); isolate in a dedicated workspace compartment or member wheel."
+      "rationale": "Mandate fits within JBC-COG-006 floorplate ceilings without uncontained satellite shear."
     },
     {
       "mandate_id": "MND-CONDUIT-02-FIREFOX",
       "disposition": "in_package",
-      "existing_prod_modules": 5,
-      "projected_package_modules": 8,
+      "existing_prod_modules": 17,
+      "projected_package_modules": 17,
       "max_package_modules": 100,
       "exceeds_package_ceiling": false,
       "projected_compartment_modules": 3,
       "max_compartment_modules": 35,
       "exceeds_compartment_ceiling": false,
-      "inbound_core_importers": 0,
-      "is_zero_fan_in_satellite": true,
-      "public_api_sufficient": true,
+      "inbound_core_importers": 1,
+      "is_zero_fan_in_satellite": false,
+      "public_api_sufficient": false,
       "net_new_runtime_deps": [],
       "baseline_triggers": [
         "constrained_domain",
@@ -394,6 +452,8 @@
         "universal"
       ],
       "mandate_triggers": [
+        "constrained_domain",
+        "external_boundary",
         "universal",
         "verification_suite"
       ],
@@ -403,16 +463,16 @@
     {
       "mandate_id": "MND-CONDUIT-03-DISCORD",
       "disposition": "in_package",
-      "existing_prod_modules": 5,
-      "projected_package_modules": 7,
+      "existing_prod_modules": 17,
+      "projected_package_modules": 17,
       "max_package_modules": 100,
       "exceeds_package_ceiling": false,
       "projected_compartment_modules": 2,
       "max_compartment_modules": 35,
       "exceeds_compartment_ceiling": false,
-      "inbound_core_importers": 0,
-      "is_zero_fan_in_satellite": true,
-      "public_api_sufficient": true,
+      "inbound_core_importers": 1,
+      "is_zero_fan_in_satellite": false,
+      "public_api_sufficient": false,
       "net_new_runtime_deps": [],
       "baseline_triggers": [
         "constrained_domain",
@@ -420,6 +480,7 @@
         "universal"
       ],
       "mandate_triggers": [
+        "constrained_domain",
         "external_boundary",
         "universal",
         "verification_suite"
@@ -430,16 +491,16 @@
     {
       "mandate_id": "MND-CONDUIT-04-PROTON",
       "disposition": "in_package",
-      "existing_prod_modules": 5,
-      "projected_package_modules": 7,
+      "existing_prod_modules": 17,
+      "projected_package_modules": 17,
       "max_package_modules": 100,
       "exceeds_package_ceiling": false,
       "projected_compartment_modules": 2,
       "max_compartment_modules": 35,
       "exceeds_compartment_ceiling": false,
-      "inbound_core_importers": 0,
-      "is_zero_fan_in_satellite": true,
-      "public_api_sufficient": true,
+      "inbound_core_importers": 1,
+      "is_zero_fan_in_satellite": false,
+      "public_api_sufficient": false,
       "net_new_runtime_deps": [],
       "baseline_triggers": [
         "constrained_domain",
@@ -447,6 +508,8 @@
         "universal"
       ],
       "mandate_triggers": [
+        "constrained_domain",
+        "external_boundary",
         "universal",
         "verification_suite"
       ],
@@ -456,8 +519,8 @@
     {
       "mandate_id": "MND-CONDUIT-05-GATEWAY",
       "disposition": "in_package",
-      "existing_prod_modules": 5,
-      "projected_package_modules": 10,
+      "existing_prod_modules": 17,
+      "projected_package_modules": 17,
       "max_package_modules": 100,
       "exceeds_package_ceiling": false,
       "projected_compartment_modules": 5,
@@ -473,6 +536,36 @@
         "universal"
       ],
       "mandate_triggers": [
+        "constrained_domain",
+        "external_boundary",
+        "universal",
+        "verification_suite"
+      ],
+      "escalated_triggers": [],
+      "rationale": "Mandate fits within JBC-COG-006 floorplate ceilings without uncontained satellite shear."
+    },
+    {
+      "mandate_id": "MND-CONDUIT-06-BEDROCK-AWS",
+      "disposition": "in_package",
+      "existing_prod_modules": 17,
+      "projected_package_modules": 18,
+      "max_package_modules": 100,
+      "exceeds_package_ceiling": false,
+      "projected_compartment_modules": 6,
+      "max_compartment_modules": 35,
+      "exceeds_compartment_ceiling": false,
+      "inbound_core_importers": 1,
+      "is_zero_fan_in_satellite": false,
+      "public_api_sufficient": false,
+      "net_new_runtime_deps": [],
+      "baseline_triggers": [
+        "constrained_domain",
+        "external_boundary",
+        "universal"
+      ],
+      "mandate_triggers": [
+        "constrained_domain",
+        "external_boundary",
         "universal",
         "verification_suite"
       ],
@@ -480,5 +573,5 @@
       "rationale": "Mandate fits within JBC-COG-006 floorplate ceilings without uncontained satellite shear."
     }
   ],
-  "charter_seal": "sha256:09d855a1de5f14d7c3e42d0c581ae35ee441653dd03b02253e1c8c07ca69b934"
+  "charter_seal": "sha256:e7e29ae22973dff97ffd59a9b937376aad0ac627a265f9ffe4ca24ee27aa26f8"
 }

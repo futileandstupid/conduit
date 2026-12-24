@@ -1,5 +1,14 @@
 """Public perimeter exports for ``conduit.gateway`` CLI, stdio MCP hub, Lumo bundle, & sealer."""
 
+from conduit.gateway.bedrock_runtime import (
+    CONDUIT_INGEST_WATERMARK_NAMESPACE,
+    ConduitBedrockPortOverrides,
+    ConduitBedrockPorts,
+    ConduitIngestWatermark,
+    coalesce_bedrock_manifest_arg,
+    persist_conduit_ingest_batch,
+    resolve_conduit_bedrock_ports,
+)
 from conduit.gateway.cli import (
     CliArgvSeq,
     CliDraftMailReport,
@@ -30,11 +39,15 @@ from conduit.gateway.sealer import (
 )
 
 __all__ = (
+    "CONDUIT_INGEST_WATERMARK_NAMESPACE",
     "CliArgvSeq",
     "CliDraftMailReport",
     "CliExitCode",
     "CliIngestReport",
+    "ConduitBedrockPortOverrides",
+    "ConduitBedrockPorts",
     "ConduitCliDependencies",
+    "ConduitIngestWatermark",
     "GuardedGateRunner",
     "LumoBundleExportReport",
     "LumoMcpManifest",
@@ -44,8 +57,11 @@ __all__ = (
     "SealedArtifactText",
     "atomic_write_contained_text",
     "build_conduit_mcp_server",
+    "coalesce_bedrock_manifest_arg",
     "export_lumo_integration_bundle",
     "main",
+    "persist_conduit_ingest_batch",
+    "resolve_conduit_bedrock_ports",
     "run_conduit_cli",
     "run_conduit_mcp_stdio",
     "seal_conduit_workspace",

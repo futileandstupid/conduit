@@ -14,12 +14,14 @@ from augur.domain import (
     MutationPostureRank,
     admits_callable_posture,
 )
+from augur.gateway import resolve_contained_manifest_path
 from jezz.guards import (
     STRICT_FROZEN_CONFIG,
     WIRE_TUPLE_VALIDATOR,
     IdentifierStr,
     InstanceGuard,
     NonNegativeInt,
+    ShortText,
     jezz_callable,
 )
 from mcp.server.mcpserver import MCPServer
@@ -31,7 +33,7 @@ type GuardedMcpServer = Annotated[MCPServer[object], InstanceGuard(MCPServer)]
 type GuardedConnector = Annotated[ConnectorPort, InstanceGuard(ConnectorPort)]
 type ConnectorSeq = Annotated[Sequence[GuardedConnector], Field(max_length=32)]
 
-_SERVER_VERSION: Final[str] = "0.1.0"
+_SERVER_VERSION: Final[str] = "0.2.0"
 _INSTRUCTIONS: Final[str] = (
     "Conduit Dual-Plane Context & Draft Hub (compatible with Antigravity and Proton Lumo "
     "Desktop). Exposes READ_ONLY Firefox, Discord, and loopback 127.0.0.1 Proton Bridge context "
@@ -142,9 +144,12 @@ def build_conduit_mcp_server(
     *,
     connectors: ConnectorSeq = (),
     session_ceiling: MutationPosture = MutationPosture.DRAFT_ONLY,
+    bedrock_manifest: ShortText | None = None,
 ) -> GuardedMcpServer:
     """Build stdio MCP server pruning GATED_WRITE and setting truthful ToolAnnotations (INV-010)."""
-    _ = workspace_root.resolve() if workspace_root is not None else Path.cwd().resolve()
+    anchor = workspace_root.resolve() if workspace_root is not None else Path.cwd().resolve()
+    if bedrock_manifest is not None:
+        _ = resolve_contained_manifest_path(anchor, bedrock_manifest)
     effective_rank = _clamp_mcp_ceiling_rank(session_ceiling)
     effective_posture = (
         MutationPosture.READ_ONLY if effective_rank == 0 else MutationPosture.DRAFT_ONLY
@@ -197,11 +202,13 @@ def run_conduit_mcp_stdio(
     *,
     connectors: ConnectorSeq = (),
     session_ceiling: MutationPosture = MutationPosture.DRAFT_ONLY,
+    bedrock_manifest: ShortText | None = None,
 ) -> None:
     """Run the Conduit stdio MCP server for Antigravity or Proton Lumo Desktop."""
     server = build_conduit_mcp_server(
         workspace_root=workspace_root,
         connectors=connectors,
         session_ceiling=session_ceiling,
+        bedrock_manifest=bedrock_manifest,
     )
     asyncio.run(server.run_stdio_async())

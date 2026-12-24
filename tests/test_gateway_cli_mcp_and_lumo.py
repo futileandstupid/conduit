@@ -1,27 +1,52 @@
 """Unit, rollback, MCP annotation, and Hypothesis tests for ``conduit.gateway``."""
 
 import asyncio
+import email.message
+import email.policy
 import io
 import shutil
-from collections.abc import Sequence
+import tomllib
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
+from alloy.domain import encode_jcs_arbitrary
 from augur.domain import MutationPosture
-from bedrock.domain import parse_credential_vault_uri
-from bedrock.local import LocalSqliteStateStore
+from bedrock.aws import (
+    DynamoAttrValue,
+    DynamoGetItemEnvelope,
+    DynamoOperationalStateStore,
+    DynamoQueryEnvelope,
+    S3ArtifactLake,
+    S3GetObjectEnvelope,
+    S3HeadObjectEnvelope,
+)
+from bedrock.domain import (
+    BoundedCasVersion,
+    BoundedInlineStateBytes,
+    BoundedKeyPageLimit,
+    CasConflictError,
+    OperationalStatePort,
+    SseAlgorithm,
+    VersionedStateRecord,
+    compute_sha256_hex,
+    parse_credential_vault_uri,
+)
+from bedrock.local import LocalCasArtifactLake, LocalSqliteStateStore
 from hypothesis import given
 from hypothesis import strategies as st
 from jezz.agents import DynamicGatePort, WorkspaceSandbox
 from jezz.codes import GateAttestation
 from jezz.codes.permits import GateKind
 from jezz.codes.polyglot_ir import InspectedUnit
-from jezz.guards import ContainedPath
+from jezz.guards import ContainedPath, IdentifierStr, NonNegativeInt, ShortText
 from jezz.secrets import EnvVarSecretProvider
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
+import conduit.gateway.bedrock_runtime as runtime_mod
+import conduit.gateway.mcp_server as mcp_mod
 from conduit.discord import DiscordConnector
 from conduit.domain import (
     DiscordConnectorConfig,
@@ -30,12 +55,18 @@ from conduit.domain import (
 )
 from conduit.firefox import FirefoxConnector
 from conduit.gateway import (
+    CONDUIT_INGEST_WATERMARK_NAMESPACE,
     CliDraftMailReport,
     CliIngestReport,
+    ConduitBedrockPortOverrides,
     ConduitCliDependencies,
+    ConduitIngestWatermark,
     LumoBundleExportReport,
     build_conduit_mcp_server,
+    coalesce_bedrock_manifest_arg,
     export_lumo_integration_bundle,
+    persist_conduit_ingest_batch,
+    resolve_conduit_bedrock_ports,
     run_conduit_cli,
     seal_conduit_workspace,
     write_sealed_pair_transactional,
@@ -118,6 +149,205 @@ class _HermeticGateRunner(DynamicGatePort):
                 summary="hermetic mypy check",
             ),
         )
+
+
+class _MockAwsClientError(Exception):
+    """Hermetic AWS ClientError double carrying structured Error.Code metadata."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.response: Mapping[str, Mapping[str, object]] = {"Error": {"Code": code}}
+
+
+class _InMemoryS3Client:
+    """Minimal boto3 S3 double satisfying S3ArtifactLake without network I/O (LCOM4 == 1)."""
+
+    def __init__(self) -> None:
+        self._objects: dict[tuple[str, str], tuple[bytes, str, str, dict[str, str]]] = {}
+
+    def put_object(self, **kwargs: object) -> dict[str, str]:
+        bucket = str(kwargs["Bucket"])
+        key = str(kwargs["Key"])
+        body = kwargs["Body"]
+        assert isinstance(body, bytes)
+        ctype = str(kwargs.get("ContentType", "application/octet-stream"))
+        chk = str(kwargs.get("ChecksumSHA256", ""))
+        raw_meta = kwargs.get("Metadata")
+        meta = {str(k): str(v) for k, v in raw_meta.items()} if isinstance(raw_meta, dict) else {}
+        self._objects[(bucket, key)] = (body, ctype, chk, meta)
+        return {"ETag": "mock-etag"}
+
+    def head_object(self, *, Bucket: str, Key: str) -> S3HeadObjectEnvelope:
+        entry = self._objects.get((Bucket, Key))
+        if entry is None:
+            raise _MockAwsClientError("NoSuchKey")
+        body, ctype, chk, meta = entry
+        return {
+            "ContentLength": len(body),
+            "ContentType": ctype,
+            "ChecksumSHA256": chk,
+            "Metadata": meta,
+        }
+
+    def get_object(self, *, Bucket: str, Key: str) -> S3GetObjectEnvelope:
+        entry = self._objects.get((Bucket, Key))
+        if entry is None:
+            raise _MockAwsClientError("NoSuchKey")
+        body, ctype, chk, meta = entry
+        return {
+            "Body": io.BytesIO(body),
+            "ContentLength": len(body),
+            "ContentType": ctype,
+            "ChecksumSHA256": chk,
+            "Metadata": meta,
+        }
+
+
+class _InMemoryDynamoClient:
+    """Minimal boto3 DynamoDB double enforcing conditional CAS expressions (LCOM4 == 1)."""
+
+    def __init__(self) -> None:
+        self._items: dict[tuple[str, str, str], dict[str, DynamoAttrValue]] = {}
+
+    def get_item(
+        self,
+        *,
+        TableName: str,
+        Key: Mapping[str, DynamoAttrValue],
+        ConsistentRead: bool = True,
+    ) -> DynamoGetItemEnvelope:
+        _ = ConsistentRead
+        pk = str(Key["pk"].get("S", ""))
+        sk = str(Key["sk"].get("S", ""))
+        item = self._items.get((TableName, pk, sk))
+        return {"Item": item} if item is not None else {}
+
+    def put_item(
+        self,
+        *,
+        TableName: str,
+        Item: Mapping[str, DynamoAttrValue],
+        ConditionExpression: str,
+        ExpressionAttributeNames: Mapping[str, str] | None = None,
+        ExpressionAttributeValues: Mapping[str, DynamoAttrValue] | None = None,
+    ) -> dict[str, str]:
+        _ = ExpressionAttributeNames
+        pk = str(Item["pk"].get("S", ""))
+        sk = str(Item["sk"].get("S", ""))
+        existing = self._items.get((TableName, pk, sk))
+        if "attribute_not_exists" in ConditionExpression and existing is not None:
+            raise _MockAwsClientError("ConditionalCheckFailedException")
+        if "attribute_exists" in ConditionExpression:
+            expected_n = (
+                str(ExpressionAttributeValues[":expected_ver"].get("N", ""))
+                if ExpressionAttributeValues is not None
+                else ""
+            )
+            if existing is None or str(existing["version"].get("N", "")) != expected_n:
+                raise _MockAwsClientError("ConditionalCheckFailedException")
+        self._items[(TableName, pk, sk)] = dict(Item)
+        return {"status": "ok"}
+
+    def query(
+        self,
+        *,
+        TableName: str,
+        KeyConditionExpression: str,
+        ExpressionAttributeValues: Mapping[str, DynamoAttrValue],
+        ScanIndexForward: bool = True,
+        Limit: int = 100,
+    ) -> DynamoQueryEnvelope:
+        _ = (KeyConditionExpression, ScanIndexForward)
+        pk = str(ExpressionAttributeValues[":pk"].get("S", ""))
+        sk_prefix = str(ExpressionAttributeValues[":sk_prefix"].get("S", ""))
+        matched = [
+            item
+            for (t_name, row_pk, row_sk), item in sorted(self._items.items())
+            if t_name == TableName and row_pk == pk and row_sk.startswith(sk_prefix)
+        ]
+        return {"Items": matched[:Limit]}
+
+
+class _ConflictingWatermarkStateProxy:
+    """OperationalStatePort proxy simulating a concurrent CAS race on put_state_cas."""
+
+    def __init__(self, inner: OperationalStatePort) -> None:
+        self._inner = inner
+
+    def get_state(
+        self,
+        namespace: IdentifierStr,
+        state_key: IdentifierStr,
+    ) -> VersionedStateRecord | None:
+        return self._inner.get_state(namespace, state_key)
+
+    def put_state_cas(
+        self,
+        namespace: IdentifierStr,
+        state_key: IdentifierStr,
+        payload_bytes: BoundedInlineStateBytes,
+        *,
+        expected_version: BoundedCasVersion,
+        updated_at_epoch_ms: NonNegativeInt,
+        spill_artifact_uri: ShortText | None = None,
+    ) -> VersionedStateRecord:
+        self._inner.put_state_cas(
+            namespace,
+            state_key,
+            b'{"competing":"writer"}',
+            expected_version=expected_version,
+            updated_at_epoch_ms=updated_at_epoch_ms,
+        )
+        return self._inner.put_state_cas(
+            namespace,
+            state_key,
+            payload_bytes,
+            expected_version=expected_version,
+            updated_at_epoch_ms=updated_at_epoch_ms,
+            spill_artifact_uri=spill_artifact_uri,
+        )
+
+    def list_namespace_keys(
+        self,
+        namespace: IdentifierStr,
+        *,
+        limit: BoundedKeyPageLimit = 100,
+    ) -> tuple[IdentifierStr, ...]:
+        return self._inner.list_namespace_keys(namespace, limit=limit)
+
+
+@dataclass(frozen=True)
+class _HermeticAwsHarness:
+    s3_client: _InMemoryS3Client
+    dyn_client: _InMemoryDynamoClient
+    bound_buckets: list[str]
+    bound_tables: list[str]
+
+
+def _lake_for_harness(
+    harness: _HermeticAwsHarness,
+    bucket_name: str,
+    key_prefix: str = "conduit-cas",
+) -> S3ArtifactLake:
+    return S3ArtifactLake(
+        bucket_name,
+        key_prefix=key_prefix,
+        region_name="us-west-2",
+        timeout_sec=20,
+        client=harness.s3_client,
+    )
+
+
+def _store_for_harness(
+    harness: _HermeticAwsHarness,
+    table_name: str,
+) -> DynamoOperationalStateStore:
+    return DynamoOperationalStateStore(
+        table_name,
+        region_name="us-west-2",
+        timeout_sec=20,
+        client=harness.dyn_client,
+    )
 
 
 def _setup_gateway_connectors(
@@ -682,3 +912,516 @@ def test_lumo_bundle_manifest_determinism_and_zero_home_paths_property(
     assert rep_1.manifest_sha256 == rep_2.manifest_sha256
     serialized = rep_1.manifest.model_dump_json()
     assert str(Path.home()) not in serialized
+
+
+def _write_bedrock_manifest(
+    root: Path,
+    rel_path: str,
+    bucket_name: str,
+    table_name: str,
+) -> ContainedPath:
+    target = ContainedPath.from_parts(root, rel_path)
+    target.resolved_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_toml = "\n".join(
+        (
+            'schema_version = "1.0"',
+            'aws_region = "us-west-2"',
+            "timeout_sec = 20",
+            "",
+            "[lake]",
+            f'bucket_name = "{bucket_name}"',
+            'key_prefix = "conduit-cas"',
+            "enforce_public_access_block = true",
+            "enforce_versioning = true",
+            'sse_algorithm = "AES256"',
+            "",
+            "[state]",
+            f'table_name = "{table_name}"',
+            'billing_mode = "PAY_PER_REQUEST"',
+            "deletion_protection = true",
+            "",
+            "[index]",
+            f'storage_uri = "s3://{bucket_name}/lancedb"',
+            'table_name = "shared_passages"',
+            "",
+        )
+    )
+    target.resolved_path.write_text(manifest_toml, encoding="utf-8")
+    return target
+
+
+def _sample_gateway_rfc822(uid_tag: str, date_header: str) -> bytes:
+    crlf_policy = email.policy.default.clone(linesep="\r\n")
+    msg = email.message.EmailMessage(policy=crlf_policy)
+    msg["From"] = "sender@example.org"
+    msg["To"] = "user@proton.local"
+    msg["Subject"] = f"Gateway Ingest {uid_tag}"
+    msg["Message-ID"] = f"<gw-{uid_tag}@example.org>"
+    msg["Date"] = date_header
+    msg.set_content(f"Payload body for {uid_tag}")
+    return msg.as_bytes()
+
+
+def _install_hermetic_aws_factories(monkeypatch: pytest.MonkeyPatch) -> _HermeticAwsHarness:
+    s3_client = _InMemoryS3Client()
+    dyn_client = _InMemoryDynamoClient()
+    bound_buckets: list[str] = []
+    bound_tables: list[str] = []
+
+    def _s3_factory(
+        bucket_name: str,
+        *,
+        key_prefix: str = "bedrock",
+        region_name: str = "us-east-1",
+        timeout_sec: int = 15,
+        sse_algorithm: SseAlgorithm = "AES256",
+    ) -> S3ArtifactLake:
+        bound_buckets.append(bucket_name)
+        return S3ArtifactLake(
+            bucket_name,
+            key_prefix=key_prefix,
+            region_name=region_name,
+            timeout_sec=timeout_sec,
+            sse_algorithm=sse_algorithm,
+            client=s3_client,
+        )
+
+    def _dyn_factory(
+        table_name: str,
+        *,
+        region_name: str = "us-east-1",
+        timeout_sec: int = 15,
+    ) -> DynamoOperationalStateStore:
+        bound_tables.append(table_name)
+        return DynamoOperationalStateStore(
+            table_name,
+            region_name=region_name,
+            timeout_sec=timeout_sec,
+            client=dyn_client,
+        )
+
+    monkeypatch.setattr(runtime_mod, "S3ArtifactLake", _s3_factory)
+    monkeypatch.setattr(runtime_mod, "DynamoOperationalStateStore", _dyn_factory)
+    return _HermeticAwsHarness(
+        s3_client=s3_client,
+        dyn_client=dyn_client,
+        bound_buckets=bound_buckets,
+        bound_tables=bound_tables,
+    )
+
+
+def test_resolve_conduit_bedrock_ports_offline_overrides_and_traversal(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify offline .conduit defaults (zero LanceDB), AWS binding, overrides, & '..' ban."""
+    assert coalesce_bedrock_manifest_arg(None, None) is None
+    assert coalesce_bedrock_manifest_arg(None, "toml_bdk.toml") == "toml_bdk.toml"
+    assert coalesce_bedrock_manifest_arg("cli_bdk.toml", "toml_bdk.toml") == "cli_bdk.toml"
+    with pytest.raises(ValueError, match="non-empty"):
+        coalesce_bedrock_manifest_arg("   ", "toml_bdk.toml")
+    with pytest.raises(ValueError, match="non-empty"):
+        coalesce_bedrock_manifest_arg(None, "   ")
+
+    offline_ports = resolve_conduit_bedrock_ports(tmp_path)
+    assert isinstance(offline_ports.artifact_lake, LocalCasArtifactLake)
+    assert isinstance(offline_ports.state_store, LocalSqliteStateStore)
+    assert offline_ports.is_aws_backed is False
+    assert (tmp_path / ".conduit" / "lake").is_dir()
+    assert not (tmp_path / ".conduit" / "lance").exists()
+
+    harness = _install_hermetic_aws_factories(monkeypatch)
+    _write_bedrock_manifest(tmp_path, "bedrock.toml", "conduit-rel-lake", "conduit-rel-state")
+    abs_cp = _write_bedrock_manifest(
+        tmp_path,
+        "ops/prod_bedrock.toml",
+        "conduit-abs-lake",
+        "conduit-abs-state",
+    )
+
+    rel_ports = resolve_conduit_bedrock_ports(tmp_path, manifest_path="bedrock.toml")
+    assert isinstance(rel_ports.artifact_lake, S3ArtifactLake)
+    assert isinstance(rel_ports.state_store, DynamoOperationalStateStore)
+    assert rel_ports.is_aws_backed is True
+    assert harness.bound_buckets[-1] == "conduit-rel-lake"
+    assert harness.bound_tables[-1] == "conduit-rel-state"
+
+    abs_ports = resolve_conduit_bedrock_ports(
+        tmp_path,
+        manifest_path=str(abs_cp.resolved_path),
+        overrides=ConduitBedrockPortOverrides(
+            artifact_lake=offline_ports.artifact_lake,
+            state_store=offline_ports.state_store,
+        ),
+    )
+    assert abs_ports.is_aws_backed is True
+    assert abs_ports.artifact_lake is offline_ports.artifact_lake
+    assert abs_ports.state_store is offline_ports.state_store
+
+    with pytest.raises(ValueError, match="traversal"):
+        resolve_conduit_bedrock_ports(tmp_path, manifest_path="../escape.toml")
+    with pytest.raises(ValueError, match="traversal"):
+        resolve_conduit_bedrock_ports(
+            tmp_path,
+            manifest_path=f"{abs_cp.resolved_path.parent}/../bedrock.toml",
+        )
+
+
+def _verify_cli_manifest_override_and_conflict(
+    tmp_path: Path,
+    p_deps: ProtonRuntimeDeps,
+    harness: _HermeticAwsHarness,
+) -> None:
+    out_cli = io.StringIO()
+    assert (
+        run_conduit_cli(
+            (
+                "ingest",
+                "--connector",
+                "proton_bridge",
+                "--proton-cert",
+                "bridge_ca.pem",
+                "--bedrock-manifest",
+                "cli_bdk.toml",
+                "--persist",
+            ),
+            stdout=out_cli,
+            stderr=io.StringIO(),
+            workspace_root=tmp_path,
+            deps=ConduitCliDependencies(proton_deps=p_deps),
+        )
+        == 0
+    )
+    rep_cli = CliIngestReport.model_validate_json(out_cli.getvalue())
+    assert rep_cli.persisted_artifact_uri is not None
+    assert rep_cli.persisted_artifact_uri.startswith("s3://conduit-cli-lake/")
+    assert (
+        _store_for_harness(harness, "conduit-cli-state").get_state(
+            CONDUIT_INGEST_WATERMARK_NAMESPACE,
+            "proton_bridge",
+        )
+        is not None
+    )
+
+    race_store = _ConflictingWatermarkStateProxy(_store_for_harness(harness, "conduit-race-state"))
+    race_ports = resolve_conduit_bedrock_ports(
+        tmp_path,
+        overrides=ConduitBedrockPortOverrides(
+            artifact_lake=_lake_for_harness(harness, "conduit-race-lake"),
+            state_store=race_store,
+        ),
+    )
+    with pytest.raises(CasConflictError):
+        persist_conduit_ingest_batch("proton_bridge", (), race_ports)
+
+    err_race = io.StringIO()
+    rc_race = run_conduit_cli(
+        (
+            "ingest",
+            "--connector",
+            "proton_bridge",
+            "--proton-cert",
+            "bridge_ca.pem",
+            "--persist",
+        ),
+        stdout=io.StringIO(),
+        stderr=err_race,
+        workspace_root=tmp_path,
+        deps=ConduitCliDependencies(
+            artifact_lake=_lake_for_harness(harness, "conduit-race-lake"),
+            state_store=race_store,
+            proton_deps=p_deps,
+        ),
+    )
+    assert rc_race == 1
+    assert "conduit error:" in err_race.getvalue()
+
+
+def _advance_synthetic_watermark(tmp_path: Path, rep_1: CliIngestReport) -> None:
+    newer_core = rep_1.envelopes[0].core_event.model_copy(
+        update={"source_event_at": "2026-12-24T15:00:00.000Z"}
+    )
+    newer_env = rep_1.envelopes[0].model_copy(update={"core_event": newer_core})
+    toml_ports = resolve_conduit_bedrock_ports(tmp_path, manifest_path="toml_bdk.toml")
+    persist_conduit_ingest_batch("proton_bridge", (newer_env,), toml_ports)
+    persist_conduit_ingest_batch("proton_bridge", (), toml_ports)
+
+
+def test_conduit_bedrock_manifest_aws_ports_and_ingest_persist(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify TOML vs CLI manifest precedence, RFC 8785 JCS archival, & CAS watermarks."""
+    harness = _install_hermetic_aws_factories(monkeypatch)
+    imap_state = _GatewayImapState(
+        fetched=[("101", _sample_gateway_rfc822("101", "Wed, 24 Dec 2026 15:00:00 +0000"))]
+    )
+    _, p_deps, _ = _setup_gateway_connectors(tmp_path, imap_state)
+    _write_bedrock_manifest(tmp_path, "toml_bdk.toml", "conduit-toml-lake", "conduit-toml-state")
+    _write_bedrock_manifest(tmp_path, "cli_bdk.toml", "conduit-cli-lake", "conduit-cli-state")
+    cfg_cp = ContainedPath.from_parts(tmp_path, ".conduit/connectors.toml")
+    cfg_cp.resolved_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg_cp.resolved_path.write_text('[bedrock]\nmanifest = "toml_bdk.toml"\n', encoding="utf-8")
+
+    out_1, err_1 = io.StringIO(), io.StringIO()
+    rc_1 = run_conduit_cli(
+        (
+            "ingest",
+            "--connector",
+            "proton_bridge",
+            "--proton-cert",
+            "bridge_ca.pem",
+            "--persist",
+        ),
+        stdout=out_1,
+        stderr=err_1,
+        workspace_root=tmp_path,
+        deps=ConduitCliDependencies(proton_deps=p_deps),
+    )
+    assert rc_1 == 0, err_1.getvalue()
+    rep_1 = CliIngestReport.model_validate_json(out_1.getvalue())
+    assert rep_1.envelopes_ingested == 1
+    assert rep_1.persisted_artifact_uri is not None
+    assert rep_1.persisted_artifact_uri.startswith("s3://conduit-toml-lake/conduit-cas/sha256/")
+
+    expected_jcs = encode_jcs_arbitrary([e.model_dump(mode="json") for e in rep_1.envelopes])
+    expected_sha = compute_sha256_hex(expected_jcs.encode("utf-8"))
+    assert _lake_for_harness(harness, "conduit-toml-lake").get_blob(expected_sha) == (
+        expected_jcs.encode()
+    )
+
+    toml_store = _store_for_harness(harness, "conduit-toml-state")
+    wm_rec_1 = toml_store.get_state(CONDUIT_INGEST_WATERMARK_NAMESPACE, "proton_bridge")
+    assert wm_rec_1 is not None and wm_rec_1.version == 1
+    assert wm_rec_1.spill_artifact_uri == rep_1.persisted_artifact_uri
+    wm_1 = ConduitIngestWatermark.model_validate_json(wm_rec_1.payload_bytes)
+    assert wm_1.last_source_event_at == "2026-12-15T00:00:00.000Z"
+    _advance_synthetic_watermark(tmp_path, rep_1)
+
+    imap_state.fetched = [("102", _sample_gateway_rfc822("102", "Wed, 24 Dec 2026 12:00:00 +0000"))]
+    assert (
+        run_conduit_cli(
+            (
+                "ingest",
+                "--connector",
+                "proton_bridge",
+                "--proton-cert",
+                "bridge_ca.pem",
+                "--persist",
+            ),
+            stdout=io.StringIO(),
+            stderr=io.StringIO(),
+            workspace_root=tmp_path,
+            deps=ConduitCliDependencies(proton_deps=p_deps),
+        )
+        == 0
+    )
+    wm_rec_2 = toml_store.get_state(CONDUIT_INGEST_WATERMARK_NAMESPACE, "proton_bridge")
+    assert wm_rec_2 is not None and wm_rec_2.version == 4
+    wm_2 = ConduitIngestWatermark.model_validate_json(wm_rec_2.payload_bytes)
+    assert wm_2.last_source_event_at == "2026-12-24T15:00:00.000Z"
+    assert wm_2.batches_persisted == 4
+
+    _verify_cli_manifest_override_and_conflict(tmp_path, p_deps, harness)
+
+
+def _verify_mcp_aws_and_offline_binding(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    p_deps: ProtonRuntimeDeps,
+    harness: _HermeticAwsHarness,
+) -> None:
+    captured_servers: list[MCPServer[object]] = []
+
+    async def _capture_stdio(self: MCPServer[object]) -> None:
+        captured_servers.append(self)
+
+    monkeypatch.setattr(MCPServer, "run_stdio_async", _capture_stdio)
+    mcp_ws = ContainedPath.from_parts(tmp_path, "mcp_bdk_ws").resolved_path
+    mcp_ws.mkdir()
+    _seed_mcp_autodiscovery_workspace(mcp_ws)
+    _write_bedrock_manifest(mcp_ws, "toml_bdk.toml", "mcp-toml-lake", "mcp-toml-state")
+    _write_bedrock_manifest(mcp_ws, "cli_bdk.toml", "mcp-cli-lake", "mcp-cli-state")
+    ContainedPath.from_parts(mcp_ws, ".conduit/connectors.toml").resolved_path.write_text(
+        '[bedrock]\nmanifest = "toml_bdk.toml"\n'
+        '[discord]\nguild_id = "1450000000000000001"\nchannels = ["1450000000000000010"]\n',
+        encoding="utf-8",
+    )
+
+    err_toml = io.StringIO()
+    rc_toml = run_conduit_cli(
+        ("mcp", "--root", "mcp_bdk_ws", "--posture", "draft_only"),
+        stdout=io.StringIO(),
+        stderr=err_toml,
+        workspace_root=tmp_path,
+        deps=ConduitCliDependencies(proton_deps=p_deps),
+    )
+    assert rc_toml == 0, err_toml.getvalue()
+    asyncio.run(
+        captured_servers[-1].call_tool(
+            "discord_stage_draft",
+            {
+                "draft_id": "d_aws_1",
+                "channel_id": "1450000000000000010",
+                "content": "Staged in DynamoDB",
+            },
+        )
+    )
+    assert _store_for_harness(harness, "mcp-toml-state").list_namespace_keys(
+        "discord_v10_staged_drafts"
+    ) == ("d_aws_1",)
+
+    rc_cli = run_conduit_cli(
+        (
+            "mcp",
+            "--root",
+            "mcp_bdk_ws",
+            "--bedrock-manifest",
+            "cli_bdk.toml",
+            "--posture",
+            "draft_only",
+        ),
+        stdout=io.StringIO(),
+        stderr=io.StringIO(),
+        workspace_root=tmp_path,
+        deps=ConduitCliDependencies(proton_deps=p_deps),
+    )
+    assert rc_cli == 0
+    asyncio.run(
+        captured_servers[-1].call_tool(
+            "discord_stage_draft",
+            {
+                "draft_id": "d_aws_cli",
+                "channel_id": "1450000000000000010",
+                "content": "Staged via CLI manifest override",
+            },
+        )
+    )
+    assert _store_for_harness(harness, "mcp-cli-state").list_namespace_keys(
+        "discord_v10_staged_drafts"
+    ) == ("d_aws_cli",)
+
+
+def _verify_traversal_rejections_and_v020_pins(
+    tmp_path: Path,
+    p_deps: ProtonRuntimeDeps,
+) -> None:
+    bad_argvs: tuple[tuple[str, ...], ...] = (
+        ("ingest", "--connector", "firefox", "--bedrock-manifest", "../escape.toml"),
+        (
+            "draft-mail",
+            "--to",
+            "peer@example.org",
+            "--subject",
+            "Esc",
+            "--body",
+            "Esc",
+            "--bridge-cert",
+            "bridge_ca.pem",
+            "--bedrock-manifest",
+            "../escape.toml",
+        ),
+        (
+            "draft-mail",
+            "--to",
+            "peer@example.org",
+            "--subject",
+            "Esc",
+            "--body",
+            "Esc",
+            "--bridge-cert",
+            "bridge_ca.pem",
+            "--bedrock-manifest",
+            "../escape.toml",
+            "--apply",
+        ),
+        ("mcp", "--bedrock-manifest", "../escape.toml"),
+    )
+    for argv in bad_argvs:
+        err_buf = io.StringIO()
+        rc = run_conduit_cli(
+            argv,
+            stdout=io.StringIO(),
+            stderr=err_buf,
+            workspace_root=tmp_path,
+            deps=ConduitCliDependencies(proton_deps=p_deps),
+        )
+        assert rc == 1
+        assert "traversal" in err_buf.getvalue()
+
+    assert mcp_mod._SERVER_VERSION == "0.2.0"
+    repo_root = Path(__file__).resolve().parents[1]
+    pyproject_cp = ContainedPath.from_parts(repo_root, "pyproject.toml")
+    pyproject = tomllib.loads(pyproject_cp.resolved_path.read_text(encoding="utf-8"))
+    assert pyproject["project"]["version"] == "0.2.0"
+    assert "augur>=0.2.0" in pyproject["project"]["dependencies"]
+    assert pyproject["tool"]["uv"]["sources"]["augur"]["tag"] == "v0.2.0"
+
+
+def test_conduit_offline_persist_draft_mail_and_mcp_manifest_binding(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify offline .conduit fallback, draft-mail AWS DynamoDB CAS, mcp AWS, & v0.2.0 pins."""
+    harness = _install_hermetic_aws_factories(monkeypatch)
+    imap_state = _GatewayImapState()
+    _, p_deps, _ = _setup_gateway_connectors(tmp_path, imap_state)
+
+    out_off = io.StringIO()
+    assert (
+        run_conduit_cli(
+            ("ingest", "--connector", "firefox", "--firefox-root", "ff_profile", "--persist"),
+            stdout=out_off,
+            stderr=io.StringIO(),
+            workspace_root=tmp_path,
+            deps=None,
+        )
+        == 0
+    )
+    rep_off = CliIngestReport.model_validate_json(out_off.getvalue())
+    assert rep_off.persisted_artifact_uri is not None
+    assert rep_off.persisted_artifact_uri.startswith("cas://sha256/")
+    off_store = LocalSqliteStateStore(ContainedPath.from_parts(tmp_path, ".conduit/state.db"))
+    assert off_store.get_state(CONDUIT_INGEST_WATERMARK_NAMESPACE, "firefox") is not None
+    assert not (tmp_path / ".conduit" / "lance").exists()
+
+    _write_bedrock_manifest(tmp_path, "draft_bdk.toml", "draft-s3-lake", "draft-dyn-state")
+    custom_cfg = ContainedPath.from_parts(tmp_path, "draft_connectors.toml")
+    custom_cfg.resolved_path.write_text(
+        '[bedrock]\nmanifest = "draft_bdk.toml"\n',
+        encoding="utf-8",
+    )
+    out_dm, err_dm = io.StringIO(), io.StringIO()
+    rc_dm = run_conduit_cli(
+        (
+            "draft-mail",
+            "--draft-id",
+            "draft_aws_01",
+            "--correlation-key",
+            "corr_aws_01",
+            "--to",
+            "peer@example.org",
+            "--subject",
+            "AWS Draft",
+            "--body",
+            "Stored in DynamoDB state",
+            "--bridge-cert",
+            "bridge_ca.pem",
+            "--config",
+            "draft_connectors.toml",
+            "--apply",
+        ),
+        stdout=out_dm,
+        stderr=err_dm,
+        workspace_root=tmp_path,
+        deps=ConduitCliDependencies(proton_deps=p_deps),
+    )
+    assert rc_dm == 0, err_dm.getvalue()
+    dm_rep = CliDraftMailReport.model_validate_json(out_dm.getvalue())
+    assert dm_rep.dry_run is False and dm_rep.receipt is not None
+    assert _store_for_harness(harness, "draft-dyn-state").list_namespace_keys(
+        "proton_bridge_draft_watermarks"
+    ) == ("corr_aws_01",)
+
+    _verify_mcp_aws_and_offline_binding(tmp_path, monkeypatch, p_deps, harness)
+    _verify_traversal_rejections_and_v020_pins(tmp_path, p_deps)

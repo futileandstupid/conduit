@@ -216,6 +216,44 @@
       "contract_symbols": [
         "test_transactional_sealer_two_file_rollback_and_workspace_seal"
       ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-06-BEDROCK-AWS",
+      "title": "Issue #11 — BedrockManifest AWS State/Lake Gateway Wiring and augur@v0.2.0 Convergence",
+      "artifact_digest": "1b2cc1773e1693d0f0fa268d21e9b307a3ab548d23c38027a934a498e53d727e",
+      "invariants": [
+        "INV-016 (conduit.gateway.bedrock_runtime.resolve_conduit_bedrock_ports): Conduit gateway runtime port resolution (INV-CONDUIT-BDK-001) resolves optional --bedrock-manifest and .conduit/connectors.toml [bedrock].manifest via ContainedPath with CLI flag precedence, binds offline .conduit/lake and .conduit/state.db defaults without LanceDB when omitted, binds S3ArtifactLake and DynamoOperationalStateStore when supplied, and archives RFC 8785 JCS ValidatedCoreEnvelope batches with monotonic CAS watermarks on conduit ingest --persist.",
+        "INV-017 (conduit.gateway.cli.run_conduit_cli): Conduit v0.2.0 (INV-CONDUIT-BDK-002) pins futileandstupid/augur@v0.2.0 across pyproject.toml and uv.lock, reuses augur.gateway.resolve_contained_manifest_path, bumps MCP _SERVER_VERSION to 0.2.0, retains zero smtplib or outbound SMTP primitives, and seals blueprint.json and dossier.json with zero unwaived JBC v1.3 violations."
+      ],
+      "contract_symbols": [
+        "conduit.gateway.bedrock_runtime.resolve_conduit_bedrock_ports",
+        "conduit.gateway.cli.run_conduit_cli",
+        "conduit.gateway.mcp_server.build_conduit_mcp_server",
+        "conduit.gateway.sealer.seal_conduit_workspace",
+        "test_conduit_bedrock_manifest_aws_ports_and_ingest_persist"
+      ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-11-SEAL",
+      "title": "Workspace Transactional Blueprint & Dossier Refresh (INV-010, INV-017)",
+      "artifact_digest": "c8ccfb647f32aa914aca5be193a15adf444938a223cd9f203d8dc365fb3276ae",
+      "invariants": [
+        "INV-010 (test_transactional_sealer_two_file_rollback_and_workspace_seal): seal_conduit_workspace verifies dynamic gates, full-book JBC occupancy, LVS netlist parity, Z3 deductive proofs, and 5-phase PCE dossier audit before transactionally writing blueprint.json and dossier.json."
+      ],
+      "contract_symbols": [
+        "test_transactional_sealer_two_file_rollback_and_workspace_seal"
+      ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-11-FMT",
+      "title": "Trim trailing EOF newline in gateway test module",
+      "artifact_digest": "1b2cc1773e1693d0f0fa268d21e9b307a3ab548d23c38027a934a498e53d727e",
+      "invariants": [
+        "INV-010 (test_transactional_sealer_two_file_rollback_and_workspace_seal): tests/test_gateway_cli_mcp_and_lumo.py satisfies ruff format --check and matches dossier.json artifact_digest."
+      ],
+      "contract_symbols": [
+        "test_transactional_sealer_two_file_rollback_and_workspace_seal"
+      ]
     }
   ],
   "architectural_notes": [],

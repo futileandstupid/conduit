@@ -61,10 +61,10 @@
       "member_id": ".",
       "language": "python",
       "wall_rating": "compartment_wall",
-      "module_count": 5,
+      "module_count": 6,
       "max_modules": 35,
-      "public_symbol_count": 16,
-      "breaker_count": 16,
+      "public_symbol_count": 22,
+      "breaker_count": 22,
       "topological_rank": 0,
       "redline_status": "existing"
     },
@@ -641,6 +641,14 @@
       "redline_status": "existing"
     },
     {
+      "pin_id": "conduit/gateway::in:CONDUIT_INGEST_WATERMARK_NAMESPACE",
+      "room_id": "conduit/gateway",
+      "symbol_name": "CONDUIT_INGEST_WATERMARK_NAMESPACE",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
       "pin_id": "conduit/gateway::in:CliArgvSeq",
       "room_id": "conduit/gateway",
       "symbol_name": "CliArgvSeq",
@@ -673,9 +681,33 @@
       "redline_status": "existing"
     },
     {
+      "pin_id": "conduit/gateway::in:ConduitBedrockPortOverrides",
+      "room_id": "conduit/gateway",
+      "symbol_name": "ConduitBedrockPortOverrides",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/gateway::in:ConduitBedrockPorts",
+      "room_id": "conduit/gateway",
+      "symbol_name": "ConduitBedrockPorts",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
       "pin_id": "conduit/gateway::in:ConduitCliDependencies",
       "room_id": "conduit/gateway",
       "symbol_name": "ConduitCliDependencies",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/gateway::in:ConduitIngestWatermark",
+      "room_id": "conduit/gateway",
+      "symbol_name": "ConduitIngestWatermark",
       "direction": "inbound_port",
       "has_circuit_breaker": true,
       "redline_status": "existing"
@@ -753,6 +785,14 @@
       "redline_status": "existing"
     },
     {
+      "pin_id": "conduit/gateway::in:coalesce_bedrock_manifest_arg",
+      "room_id": "conduit/gateway",
+      "symbol_name": "coalesce_bedrock_manifest_arg",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
       "pin_id": "conduit/gateway::in:export_lumo_integration_bundle",
       "room_id": "conduit/gateway",
       "symbol_name": "export_lumo_integration_bundle",
@@ -764,6 +804,22 @@
       "pin_id": "conduit/gateway::in:main",
       "room_id": "conduit/gateway",
       "symbol_name": "main",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/gateway::in:persist_conduit_ingest_batch",
+      "room_id": "conduit/gateway",
+      "symbol_name": "persist_conduit_ingest_batch",
+      "direction": "inbound_port",
+      "has_circuit_breaker": true,
+      "redline_status": "existing"
+    },
+    {
+      "pin_id": "conduit/gateway::in:resolve_conduit_bedrock_ports",
+      "room_id": "conduit/gateway",
+      "symbol_name": "resolve_conduit_bedrock_ports",
       "direction": "inbound_port",
       "has_circuit_breaker": true,
       "redline_status": "existing"
@@ -1093,9 +1149,27 @@
       "guard_kind": "strict_schema"
     },
     {
+      "breaker_id": "conduit/gateway::cb:ConduitBedrockPortOverrides",
+      "room_id": "conduit/gateway",
+      "symbol_name": "ConduitBedrockPortOverrides",
+      "guard_kind": "strict_schema"
+    },
+    {
+      "breaker_id": "conduit/gateway::cb:ConduitBedrockPorts",
+      "room_id": "conduit/gateway",
+      "symbol_name": "ConduitBedrockPorts",
+      "guard_kind": "strict_schema"
+    },
+    {
       "breaker_id": "conduit/gateway::cb:ConduitCliDependencies",
       "room_id": "conduit/gateway",
       "symbol_name": "ConduitCliDependencies",
+      "guard_kind": "strict_schema"
+    },
+    {
+      "breaker_id": "conduit/gateway::cb:ConduitIngestWatermark",
+      "room_id": "conduit/gateway",
+      "symbol_name": "ConduitIngestWatermark",
       "guard_kind": "strict_schema"
     },
     {
@@ -1141,6 +1215,12 @@
       "guard_kind": "jezz_callable"
     },
     {
+      "breaker_id": "conduit/gateway::cb:coalesce_bedrock_manifest_arg",
+      "room_id": "conduit/gateway",
+      "symbol_name": "coalesce_bedrock_manifest_arg",
+      "guard_kind": "jezz_callable"
+    },
+    {
       "breaker_id": "conduit/gateway::cb:export_lumo_integration_bundle",
       "room_id": "conduit/gateway",
       "symbol_name": "export_lumo_integration_bundle",
@@ -1150,6 +1230,18 @@
       "breaker_id": "conduit/gateway::cb:main",
       "room_id": "conduit/gateway",
       "symbol_name": "main",
+      "guard_kind": "jezz_callable"
+    },
+    {
+      "breaker_id": "conduit/gateway::cb:persist_conduit_ingest_batch",
+      "room_id": "conduit/gateway",
+      "symbol_name": "persist_conduit_ingest_batch",
+      "guard_kind": "jezz_callable"
+    },
+    {
+      "breaker_id": "conduit/gateway::cb:resolve_conduit_bedrock_ports",
+      "room_id": "conduit/gateway",
+      "symbol_name": "resolve_conduit_bedrock_ports",
       "guard_kind": "jezz_callable"
     },
     {
@@ -1516,5 +1608,5 @@
   ],
   "invariant_pins": [],
   "redlines": [],
-  "netlist_digest": "sha256:acf49d13982f855b5da95cd440f8f961497a0c0fd83e5b746f7dde02bea7dcef"
+  "netlist_digest": "sha256:5411700d4f6766af98a442e528626187baf5104086842e5a6e5fed3ab9a332d8"
 }
