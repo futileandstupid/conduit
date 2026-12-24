@@ -13,14 +13,15 @@ from typing import Annotated, Final
 import httpx
 from alloy.domain import ValidatedCoreEnvelope
 from augur.domain import ConnectorPort, MutationPosture
+from augur.gateway import resolve_contained_manifest_path
 from bedrock.domain import (
+    ArtifactLakePort,
     CasConflictError,
     OperationalStatePort,
     Sha256HexStr,
     compute_sha256_hex,
     parse_credential_vault_uri,
 )
-from bedrock.local import LocalSqliteStateStore
 from jezz.guards import (
     STRICT_FROZEN_CONFIG,
     WIRE_TUPLE_VALIDATOR,
@@ -44,6 +45,13 @@ from conduit.domain import (
     ProtonMailDraftSpec,
 )
 from conduit.firefox import FirefoxConnector
+from conduit.gateway.bedrock_runtime import (
+    ConduitBedrockPortOverrides,
+    ConduitBedrockPorts,
+    coalesce_bedrock_manifest_arg,
+    persist_conduit_ingest_batch,
+    resolve_conduit_bedrock_ports,
+)
 from conduit.gateway.lumo_bundle import export_lumo_integration_bundle
 from conduit.gateway.mcp_server import run_conduit_mcp_stdio
 from conduit.gateway.sealer import GuardedGateRunner, seal_conduit_workspace
@@ -57,6 +65,7 @@ from conduit.proton import (
 type CliExitCode = Annotated[int, Field(ge=0, le=2)]
 type GuardedStream = Annotated[io.TextIOBase, InstanceGuard(io.TextIOBase)]
 type CliArgvSeq = Annotated[Sequence[str], Field(max_length=64)]
+type GuardedLakePort = Annotated[ArtifactLakePort, InstanceGuard(ArtifactLakePort)]
 type GuardedStatePort = Annotated[OperationalStatePort, InstanceGuard(OperationalStatePort)]
 type GuardedConnector = Annotated[ConnectorPort, InstanceGuard(ConnectorPort)]
 type BoundedCliTimeoutSec = Annotated[FiniteFloat, Field(gt=0.0, le=120.0)]
@@ -69,6 +78,15 @@ _DEFAULT_DISCORD_CRED_URI: Final[str] = "env://DISCORD_BOT_TOKEN"
 _DEFAULT_PROTON_PORT: Final[int] = 1143
 _DEFAULT_PROTON_USER_URI: Final[str] = "env://PROTON_BRIDGE_USER"
 _DEFAULT_PROTON_CRED_URI: Final[str] = "env://PROTON_BRIDGE_PASS"
+
+
+class _BedrockTomlSection(BaseModel):
+    model_config = STRICT_FROZEN_CONFIG
+
+    manifest: ShortText | None = Field(
+        default=None,
+        validation_alias=AliasChoices("manifest", "manifest_path", "bedrock_manifest"),
+    )
 
 
 class _FirefoxTomlSection(BaseModel):
@@ -126,6 +144,7 @@ class _ProtonTomlSection(BaseModel):
 class _McpConnectorsToml(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
+    bedrock: _BedrockTomlSection = Field(default_factory=_BedrockTomlSection)
     firefox: _FirefoxTomlSection = Field(default_factory=_FirefoxTomlSection)
     discord: _DiscordTomlSection = Field(default_factory=_DiscordTomlSection)
     proton: _ProtonTomlSection = Field(
@@ -139,6 +158,7 @@ class ConduitCliDependencies(BaseModel):
 
     model_config = STRICT_FROZEN_CONFIG
 
+    artifact_lake: GuardedLakePort | None = None
     state_store: GuardedStatePort | None = None
     connectors: Annotated[
         tuple[GuardedConnector, ...],
@@ -162,6 +182,7 @@ class CliIngestReport(BaseModel):
         WIRE_TUPLE_VALIDATOR,
         Field(max_length=500),
     ] = ()
+    persisted_artifact_uri: ShortText | None = None
 
 
 class CliDraftMailReport(BaseModel):
@@ -251,6 +272,9 @@ def _add_ingest_and_draft_parsers(
         default="firefox",
     )
     p_ing.add_argument("--limit", dest="limit", type=int, default=25)
+    p_ing.add_argument("--config", dest="config_path", default=None)
+    p_ing.add_argument("--bedrock-manifest", dest="bedrock_manifest", default=None)
+    p_ing.add_argument("--persist", action="store_true", default=False)
     _add_shared_connector_flags(p_ing)
 
     p_draft = sub.add_parser("draft-mail", help="Preview or append Proton Bridge Drafts message.")
@@ -272,6 +296,8 @@ def _add_ingest_and_draft_parsers(
         dest="credential_uri",
         default=_DEFAULT_PROTON_CRED_URI,
     )
+    p_draft.add_argument("--config", dest="config_path", default=None)
+    p_draft.add_argument("--bedrock-manifest", dest="bedrock_manifest", default=None)
     p_draft.add_argument("--apply", action="store_true", default=False)
 
 
@@ -287,6 +313,7 @@ def _add_mcp_lumo_seal_parsers(
         default="draft_only",
     )
     p_mcp.add_argument("--config", dest="config_path", default=None)
+    p_mcp.add_argument("--bedrock-manifest", dest="bedrock_manifest", default=None)
     _add_shared_connector_flags(p_mcp)
 
     p_lumo = sub.add_parser("lumo-bundle", help="Export Proton Lumo Desktop MCP + Skill bundle.")
@@ -317,12 +344,6 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _resolve_state_store(root: Path, deps: ConduitCliDependencies | None) -> OperationalStatePort:
-    if deps is not None and deps.state_store is not None:
-        return deps.state_store
-    return LocalSqliteStateStore(ContainedPath.from_parts(root, ".conduit/state.db"))
-
-
 def _resolve_coro_timeout(deps: ConduitCliDependencies | None) -> float:
     return deps.cli_timeout_sec if deps is not None else _CLI_CORO_TIMEOUT_SEC
 
@@ -338,6 +359,30 @@ def _load_mcp_toml_config(mcp_root: Path, config_rel: str | None) -> _McpConnect
     if not default_cp.resolved_path.is_file():
         return _McpConnectorsToml()
     return _McpConnectorsToml.model_validate(tomllib.loads(read_bounded_text(default_cp)))
+
+
+def _resolve_effective_manifest(
+    args: argparse.Namespace,
+    toml_cfg: _McpConnectorsToml,
+) -> ShortText | None:
+    raw_cli = str(args.bedrock_manifest) if args.bedrock_manifest is not None else None
+    return coalesce_bedrock_manifest_arg(raw_cli, toml_cfg.bedrock.manifest)
+
+
+def _resolve_cli_bedrock_ports(
+    anchor: Path,
+    manifest_rel: ShortText | None,
+    deps: ConduitCliDependencies | None,
+) -> ConduitBedrockPorts:
+    overrides = ConduitBedrockPortOverrides(
+        artifact_lake=(deps.artifact_lake if deps is not None else None),
+        state_store=(deps.state_store if deps is not None else None),
+    )
+    return resolve_conduit_bedrock_ports(
+        anchor,
+        manifest_path=manifest_rel,
+        overrides=overrides,
+    )
 
 
 def _resolve_mcp_firefox_anchor(
@@ -420,6 +465,7 @@ def _build_mcp_proton(
 def _build_on_demand_connector(
     args: argparse.Namespace,
     root: Path,
+    store: OperationalStatePort,
     deps: ConduitCliDependencies | None,
 ) -> ConnectorPort:
     target_id = str(args.connector_id)
@@ -429,7 +475,6 @@ def _build_on_demand_connector(
         return FirefoxConnector(
             FirefoxConnectorConfig(profile_root=ff_anchor, profile_subpath=rel_prof)
         )
-    store = _resolve_state_store(root, deps)
     if target_id == "discord":
         d_cfg = _resolve_mcp_discord_config(args, _DiscordTomlSection())
         if d_cfg is not None:
@@ -445,6 +490,7 @@ def _build_on_demand_connector(
 def _resolve_cli_connector(
     args: argparse.Namespace,
     root: Path,
+    store: OperationalStatePort,
     deps: ConduitCliDependencies | None,
 ) -> ConnectorPort:
     target_id = str(args.connector_id)
@@ -452,17 +498,18 @@ def _resolve_cli_connector(
         for candidate in deps.connectors:
             if candidate.connector_id == target_id:
                 return candidate
-    return _build_on_demand_connector(args, root, deps)
+    return _build_on_demand_connector(args, root, store, deps)
 
 
 def _resolve_mcp_connectors(
     args: argparse.Namespace,
     mcp_root: Path,
+    toml_cfg: _McpConnectorsToml,
+    ports: ConduitBedrockPorts,
     deps: ConduitCliDependencies | None,
 ) -> tuple[ConnectorPort, ...]:
     if deps is not None and deps.connectors:
         return deps.connectors
-    toml_cfg = _load_mcp_toml_config(mcp_root, args.config_path)
     built: list[ConnectorPort] = []
     ff_anchor = _resolve_mcp_firefox_anchor(args, mcp_root, toml_cfg.firefox)
     if ff_anchor is not None:
@@ -482,14 +529,11 @@ def _resolve_mcp_connectors(
         )
     d_cfg = _resolve_mcp_discord_config(args, toml_cfg.discord)
     p_cert = _resolve_mcp_proton_cert(args, mcp_root, toml_cfg.proton)
-    if d_cfg is None and p_cert is None:
-        return tuple(built)
-    store = _resolve_state_store(mcp_root, deps)
     if d_cfg is not None:
         sec = deps.proton_deps.secret_provider if (deps and deps.proton_deps) else None
-        built.append(DiscordConnector(d_cfg, state_store=store, secret_provider=sec))
+        built.append(DiscordConnector(d_cfg, state_store=ports.state_store, secret_provider=sec))
     if p_cert is not None:
-        built.append(_build_mcp_proton(args, p_cert, toml_cfg.proton, store, deps))
+        built.append(_build_mcp_proton(args, p_cert, toml_cfg.proton, ports.state_store, deps))
     return tuple(built)
 
 
@@ -499,15 +543,24 @@ def _handle_ingest(
     deps: ConduitCliDependencies | None,
     stdout: io.TextIOBase,
 ) -> int:
-    connector = _resolve_cli_connector(args, root, deps)
+    toml_cfg = _load_mcp_toml_config(root, args.config_path)
+    manifest_rel = _resolve_effective_manifest(args, toml_cfg)
+    ports = _resolve_cli_bedrock_ports(root, manifest_rel, deps)
+    connector = _resolve_cli_connector(args, root, ports.state_store, deps)
     envelopes = _run_coro_sync(
         connector.ingest_batch(limit=int(args.limit)),
         timeout_sec=_resolve_coro_timeout(deps),
+    )
+    persisted_uri = (
+        persist_conduit_ingest_batch(connector.connector_id, envelopes, ports)
+        if bool(args.persist)
+        else None
     )
     report = CliIngestReport(
         connector_id=connector.connector_id,
         envelopes_ingested=len(envelopes),
         envelopes=envelopes,
+        persisted_artifact_uri=persisted_uri,
     )
     _emit(stdout, report.model_dump_json(indent=2))
     return 0
@@ -519,6 +572,8 @@ def _handle_draft_mail(
     deps: ConduitCliDependencies | None,
     stdout: io.TextIOBase,
 ) -> int:
+    toml_cfg = _load_mcp_toml_config(root, args.config_path)
+    manifest_rel = _resolve_effective_manifest(args, toml_cfg)
     cert_cp = ContainedPath.from_parts(root, str(args.bridge_cert))
     cfg = ProtonBridgeConfig.from_unclamped(
         bridge_cert_path=cert_cp,
@@ -536,6 +591,8 @@ def _handle_draft_mail(
     )
     preview_sha = compute_sha256_hex(build_rfc5322_draft_bytes(draft))
     if not bool(args.apply):
+        if manifest_rel is not None:
+            _ = resolve_contained_manifest_path(root, manifest_rel)
         dry_rep = CliDraftMailReport(
             dry_run=True,
             draft_id=draft.draft_id,
@@ -545,12 +602,13 @@ def _handle_draft_mail(
         _emit(stdout, dry_rep.model_dump_json(indent=2))
         return 0
 
+    ports = _resolve_cli_bedrock_ports(root, manifest_rel, deps)
     corr = str(args.correlation_key) if args.correlation_key else f"cli_{draft.draft_id}"
     receipt = append_proton_draft_idempotent(
         cfg,
         draft,
         correlation_key=corr,
-        state_store=_resolve_state_store(root, deps),
+        state_store=ports.state_store,
         deps=(deps.proton_deps if deps is not None else None),
     )
     applied_rep = CliDraftMailReport(
@@ -579,6 +637,29 @@ def _handle_lumo_bundle(
     return 0
 
 
+def _handle_mcp(
+    args: argparse.Namespace,
+    root: Path,
+    deps: ConduitCliDependencies | None,
+) -> int:
+    mcp_root = (
+        ContainedPath.from_parts(root, str(args.mcp_root)).resolved_path
+        if args.mcp_root is not None
+        else root
+    )
+    toml_cfg = _load_mcp_toml_config(mcp_root, args.config_path)
+    manifest_rel = _resolve_effective_manifest(args, toml_cfg)
+    ports = _resolve_cli_bedrock_ports(mcp_root, manifest_rel, deps)
+    connectors = _resolve_mcp_connectors(args, mcp_root, toml_cfg, ports, deps)
+    run_conduit_mcp_stdio(
+        workspace_root=mcp_root,
+        connectors=connectors,
+        session_ceiling=MutationPosture(str(args.posture)),
+        bedrock_manifest=manifest_rel,
+    )
+    return 0
+
+
 def _dispatch_cli(
     args: argparse.Namespace,
     root: Path,
@@ -592,18 +673,7 @@ def _dispatch_cli(
     if args.command == "lumo-bundle":
         return _handle_lumo_bundle(args, root, stdout)
     if args.command == "mcp":
-        mcp_root = (
-            ContainedPath.from_parts(root, str(args.mcp_root)).resolved_path
-            if args.mcp_root is not None
-            else root
-        )
-        connectors = _resolve_mcp_connectors(args, mcp_root, deps)
-        run_conduit_mcp_stdio(
-            workspace_root=mcp_root,
-            connectors=connectors,
-            session_ceiling=MutationPosture(str(args.posture)),
-        )
-        return 0
+        return _handle_mcp(args, root, deps)
     out_dir = (
         ContainedPath.from_parts(root, str(args.output_dir)).resolved_path
         if args.output_dir is not None

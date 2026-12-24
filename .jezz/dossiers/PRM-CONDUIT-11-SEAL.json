@@ -1,0 +1,12 @@
+{
+  "permit_id": "PRM-CONDUIT-11-SEAL",
+  "mandate_id": "MND-CONDUIT-11-SEAL",
+  "head_sha": "9fb333355a21dde85f5f75a6c114c805457c9fdd",
+  "red_attestation_digest": "",
+  "green_test_digest": "sha256:27d51f3c27fcd530584799f98a3b2b663b5affc21860f573a30261467b2cde9b",
+  "artifact_digest": "sha256:c8ccfb647f32aa914aca5be193a15adf444938a223cd9f203d8dc365fb3276ae",
+  "dossier_relpath": ".jezz/dossiers/PRM-CONDUIT-11-SEAL.json",
+  "contract_obligations_checked": 8,
+  "sealed_at_iso": "2026-12-24T16:33:42Z",
+  "receipt_seal": "sha256:be7866fb3ddf13e3eba7d7137296b4585442a7ab86fb5e6704cda2cd8aa995f5"
+}

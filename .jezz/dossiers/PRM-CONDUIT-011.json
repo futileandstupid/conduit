@@ -1,0 +1,12 @@
+{
+  "permit_id": "PRM-CONDUIT-011",
+  "mandate_id": "MND-CONDUIT-06-BEDROCK-AWS",
+  "head_sha": "9fb333355a21dde85f5f75a6c114c805457c9fdd",
+  "red_attestation_digest": "sha256:891c04a193dfa930678cbd8888ae9969d2f8dfd5743f70fae69e4b7eb2cb859d",
+  "green_test_digest": "sha256:3c37920b8a77fd71926e758dc5028b68cc1f48c9c63086fb47f57742c666b743",
+  "artifact_digest": "sha256:1b2cc1773e1693d0f0fa268d21e9b307a3ab548d23c38027a934a498e53d727e",
+  "dossier_relpath": ".jezz/dossiers/PRM-CONDUIT-011.json",
+  "contract_obligations_checked": 8,
+  "sealed_at_iso": "2026-12-24T16:27:24Z",
+  "receipt_seal": "sha256:fb0d1d4a0bad87d77379a419a8eb9fb02e426416ce041fd6d081193e55c2ce03"
+}
