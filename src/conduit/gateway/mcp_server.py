@@ -33,7 +33,7 @@ type GuardedMcpServer = Annotated[MCPServer[object], InstanceGuard(MCPServer)]
 type GuardedConnector = Annotated[ConnectorPort, InstanceGuard(ConnectorPort)]
 type ConnectorSeq = Annotated[Sequence[GuardedConnector], Field(max_length=32)]
 
-_SERVER_VERSION: Final[str] = "0.2.0"
+_SERVER_VERSION: Final[str] = "0.2.1"
 _INSTRUCTIONS: Final[str] = (
     "Conduit Dual-Plane Context & Draft Hub (compatible with Antigravity and Proton Lumo "
     "Desktop). Exposes READ_ONLY Firefox, Discord, and loopback 127.0.0.1 Proton Bridge context "
