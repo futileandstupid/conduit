@@ -1,6 +1,6 @@
 # `conduit` — Core Personal & Community Context Connectors
 
-`futileandstupid/conduit` implements **Stage 4** Dual-Plane capability connectors (`augur.domain.ConnectorPort`) governed by **Jezz Software Building Code (`JBC` Edition 1.3)** and **Permit-and-Contract Engineering (`PCE`)**, pinned downward to `jezz@v0.9.3`, `bedrock@v0.1.0`, `alloy@v0.1.0`, and `augur@v0.1.0`.
+`futileandstupid/conduit` implements **Stage 4** Dual-Plane capability connectors (`augur.domain.ConnectorPort`) governed by **Jezz Software Building Code (`JBC` Edition 1.3)** and **Permit-and-Contract Engineering (`PCE`)**, pinned downward to `jezz@v0.9.3`, `bedrock@v0.1.1`, `alloy@v0.2.0`, and `augur@v0.2.1`.
 
 ## Architecture (`src/conduit/`)
 
