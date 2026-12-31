@@ -1354,8 +1354,13 @@ def _verify_traversal_rejections_and_v020_pins(
     pyproject_cp = ContainedPath.from_parts(repo_root, "pyproject.toml")
     pyproject = tomllib.loads(pyproject_cp.resolved_path.read_text(encoding="utf-8"))
     assert pyproject["project"]["version"] == "0.2.1"
-    assert "augur>=0.2.1" in pyproject["project"]["dependencies"]
-    assert pyproject["tool"]["uv"]["sources"]["augur"]["tag"] == "v0.2.1"
+    augur_tag = pyproject["tool"]["uv"]["sources"]["augur"]["tag"]
+    assert isinstance(augur_tag, str)
+    assert augur_tag.startswith("v")
+    augur_ver = augur_tag.removeprefix("v")
+    assert augur_ver
+    assert tuple(int(part) for part in augur_ver.split(".")) >= (0, 3, 0)
+    assert f"augur>={augur_ver}" in pyproject["project"]["dependencies"]
 
 
 def test_conduit_offline_persist_draft_mail_and_mcp_manifest_binding(

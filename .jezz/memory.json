@@ -254,6 +254,17 @@
       "contract_symbols": [
         "test_transactional_sealer_two_file_rollback_and_workspace_seal"
       ]
+    },
+    {
+      "mandate_id": "MND-CONDUIT-16-AUGUR-V030-PINS",
+      "title": "PR #16 — Align Gateway Manifest Pin Assertions with augur>=0.3.0 Rollout",
+      "artifact_digest": "d23956475f7672eb2d022ef7b4a300a361fc8423bcc33478417769c8ed1c9e88",
+      "invariants": [
+        "INV-017 (conduit.gateway.cli.run_conduit_cli): pyproject.toml declares a non-empty v* git tag for augur in [tool.uv.sources] at >= 0.3.0 that aligns with the augur>=<version> floor in [project.dependencies] while retaining conduit package and MCP _SERVER_VERSION at 0.2.1."
+      ],
+      "contract_symbols": [
+        "test_conduit_offline_persist_draft_mail_and_mcp_manifest_binding"
+      ]
     }
   ],
   "architectural_notes": [],
