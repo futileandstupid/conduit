@@ -1,0 +1,12 @@
+{
+  "permit_id": "PRM-CONDUIT-16-AUGUR-V030-PINS",
+  "mandate_id": "MND-CONDUIT-16-AUGUR-V030-PINS",
+  "head_sha": "6b8f4383af7c817e8fee72bcaacfe8a29e99c89b",
+  "red_attestation_digest": "sha256:c3d95096ab87218b3c490298a3dab96d0d1f049c3d91f17a4dff45159ea9474c",
+  "green_test_digest": "sha256:4dae7ac6c859400efa49417d38abda1004bb7b4cdcad3be3b2eeb267db63c824",
+  "artifact_digest": "sha256:d23956475f7672eb2d022ef7b4a300a361fc8423bcc33478417769c8ed1c9e88",
+  "dossier_relpath": ".jezz/dossiers/PRM-CONDUIT-16-AUGUR-V030-PINS.json",
+  "contract_obligations_checked": 0,
+  "sealed_at_iso": "2026-12-31T14:42:03Z",
+  "receipt_seal": "sha256:4cf91a66b9944e5a25cb219cfb0676fa02f672883fe3e9bcaba580ea4cc2226a"
+}
