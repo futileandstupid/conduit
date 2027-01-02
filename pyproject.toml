@@ -11,7 +11,7 @@ license = "Apache-2.0"
 requires-python = ">=3.14"
 dependencies = [
     "alloy>=0.2.0",
-    "augur>=0.3.0",
+    "augur>=0.4.0",
     "bedrock>=0.2.0",
     "httpx>=0.28.1",
     "icontract>=2.7.3",
@@ -24,11 +24,12 @@ dependencies = [
 override-dependencies = [
     "jezz @ git+https://github.com/futileandstupid/jezz.git@v0.9.4",
     "bedrock @ git+https://github.com/futileandstupid/bedrock.git@v0.2.0",
+    "augur @ git+https://github.com/futileandstupid/augur.git@v0.4.0",
 ]
 
 [tool.uv.sources]
 alloy = { git = "https://github.com/futileandstupid/alloy.git", tag = "v0.2.0" }
-augur = { git = "https://github.com/futileandstupid/augur.git", tag = "v0.3.0" }
+augur = { git = "https://github.com/futileandstupid/augur.git", tag = "v0.4.0" }
 bedrock = { git = "https://github.com/futileandstupid/bedrock.git", tag = "v0.2.0" }
 jezz = { git = "https://github.com/futileandstupid/jezz.git", tag = "v0.9.4" }
 
